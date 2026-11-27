@@ -22,10 +22,10 @@ namespace SUI.NotificationService.EndToEndTests;
 public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
 {
     private const string AzuriteConnectionString = "UseDevelopmentStorage=true";
-    private const string SupplierWebhooksTableName = "SupplierWebhooks";
-    private const string WebhookReceiptsTableName = "WebhookReceipts";
     private const string TestKeyId = "e2e-key-1";
 
+    private readonly string _suppliersTableName;
+    private readonly string _receiptsTableName;
     private readonly TableClient _suppliersTableClient;
     private readonly TableClient _receiptsTableClient;
     private readonly MeshSandboxClient _meshSandboxClient = new();
@@ -42,9 +42,13 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
 
     public NotificationServiceEndToEndTests()
     {
+        var runSuffix = Guid.NewGuid().ToString("N")[..12];
+        _suppliersTableName = $"E2ESuppliers{runSuffix}";
+        _receiptsTableName = $"E2EReceipts{runSuffix}";
+
         var tableServiceClient = new TableServiceClient(AzuriteConnectionString);
-        _suppliersTableClient = tableServiceClient.GetTableClient(SupplierWebhooksTableName);
-        _receiptsTableClient = tableServiceClient.GetTableClient(WebhookReceiptsTableName);
+        _suppliersTableClient = tableServiceClient.GetTableClient(_suppliersTableName);
+        _receiptsTableClient = tableServiceClient.GetTableClient(_receiptsTableName);
     }
 
     public async Task InitializeAsync()
@@ -84,20 +88,8 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
     {
         try
         {
-            await TryDeleteEntityAsync(
-                _suppliersTableClient,
-                SupplierWebhookEntity.DefaultPartitionKey,
-                TableKeyNormaliser.Normalise(_supplierId)
-            );
-
-            if (_seededEventId is not null)
-            {
-                await TryDeleteEntityAsync(
-                    _receiptsTableClient,
-                    TableKeyNormaliser.Normalise(_seededEventId),
-                    TableKeyNormaliser.Normalise(_supplierId)
-                );
-            }
+            await TryDeleteTableAsync(_suppliersTableClient);
+            await TryDeleteTableAsync(_receiptsTableClient);
 
             if (_seededMessageId is not null)
             {
@@ -253,6 +245,8 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
                 "Development",
                 "--KeyVault:VaultUri=",
                 "--TableStorage:ServiceUri=",
+                $"--TableStorage:SupplierWebhooksTableName={_suppliersTableName}",
+                $"--TableStorage:WebhookReceiptsTableName={_receiptsTableName}",
                 $"--ConnectionStrings:TableStorage={AzuriteConnectionString}",
                 "--NhsMeshConfig:MailboxBaseUrl=https://localhost:8700",
                 "--NhsMeshConfig:SharedKey=TestKey",
@@ -354,15 +348,11 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
         return "sha256=" + Convert.ToHexString(hash).ToLowerInvariant();
     }
 
-    private static async Task TryDeleteEntityAsync(
-        TableClient tableClient,
-        string partitionKey,
-        string rowKey
-    )
+    private static async Task TryDeleteTableAsync(TableClient tableClient)
     {
         try
         {
-            await tableClient.DeleteEntityAsync(partitionKey, rowKey);
+            await tableClient.DeleteAsync();
         }
         catch (RequestFailedException ex) when (ex.Status == 404)
         {
