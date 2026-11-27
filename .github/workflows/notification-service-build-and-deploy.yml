@@ -169,6 +169,13 @@ jobs:
         run: |
           dotnet nuget update source DFEDigital --username ${{ github.actor }} --password ${{ secrets.GITHUB_TOKEN }} --store-password-in-clear-text
 
+      - name: Restore end-to-end test dependencies
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
+        run: |
+          dotnet restore Apps/NotificationService/tests/SUI.NotificationService.EndToEndTests/SUI.NotificationService.EndToEndTests.csproj \
+            --locked-mode \
+            -p:RestorePackagesWithLockFile=true
+
       - name: Start Azurite and MESH sandbox
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
         run: |
@@ -184,6 +191,7 @@ jobs:
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
         run: |
           dotnet test Apps/NotificationService/tests/SUI.NotificationService.EndToEndTests/SUI.NotificationService.EndToEndTests.csproj \
+            --no-restore \
             --verbosity normal \
             --filter "Category=EndToEnd"
 

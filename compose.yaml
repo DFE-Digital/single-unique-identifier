@@ -1,6 +1,6 @@
 services:
   azurite:
-    image: mcr.microsoft.com/azure-storage/azurite
+    image: mcr.microsoft.com/azure-storage/azurite@sha256:c26024d62bf4a5b88a40968afd217234c00e1fc9a4790dc6105d1ca7979f6eec
     container_name: azurite
     ports:
       - "10000:10000"
@@ -30,7 +30,7 @@ services:
       - "4318:4318"
   mesh_sandbox:
     build:
-      context: https://github.com/NHSDigital/mesh-sandbox.git#refs/tags/v1.0.114
+      context: https://github.com/NHSDigital/mesh-sandbox.git#f806af1c2f10ebda69a5dcf9b3daaab540bcf08a # v1.0.114
     ports:
       - "8700:443"
     deploy:
