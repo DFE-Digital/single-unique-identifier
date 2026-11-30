@@ -194,6 +194,7 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
         Assert.DoesNotContain(seeded.MessageId, inboxAfter);
     }
 
+    // Test is using 503 but could be any 5xx or 429 to simulate a retryable failure from the supplier webhook.
     [Fact]
     public async Task ShouldNotPersistReceiptAndLeaveMeshMessageUnacknowledged_WhenWebhookReturnsServiceUnavailable()
     {
@@ -237,7 +238,7 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
     private Task<int> RunNotificationServiceAsync(byte[] expectedCertHash) =>
         NotificationServiceRunner.RunAsync(() =>
         {
-            // Pin local sandbox/Azurite settings via command-line args so they take highest
+            // Pin local sandbox/Azurite settings via command-line args so they take the highest
             // precedence before AddMeshKeyVaultConfiguration and AddNotificationServiceInfrastructure
             // run, preventing ambient shell env vars or user secrets from targeting Azure or NHS INT.
             var builder = NotificationServiceHost.CreateBuilder([
