@@ -504,7 +504,7 @@ jobs:
   # so this always-running job provides a stable check name that passes on skip or success.
   ci-gate:
     name: Notification Service - CI Gate
-    needs: [ detect-changes, build-and-test, resolve-image, validate-container ]
+    needs: [ detect-changes, build-and-test, end-to-end-test, resolve-image, validate-container ]
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
@@ -514,6 +514,7 @@ jobs:
           DETECT_RESULT: ${{ needs.detect-changes.result }}
           HAS_CHANGES: ${{ needs.detect-changes.outputs.has_changes }}
           BUILD_RESULT: ${{ needs.build-and-test.result }}
+          E2E_RESULT: ${{ needs.end-to-end-test.result }}
           RESOLVE_RESULT: ${{ needs.resolve-image.result }}
           VALIDATE_RESULT: ${{ needs.validate-container.result }}
         run: |
@@ -524,7 +525,7 @@ jobs:
           fi
 
           if [[ "$GITHUB_EVENT_NAME" == "pull_request" && "$HAS_CHANGES" != "true" ]]; then
-            for pair in "build-and-test:$BUILD_RESULT" "resolve-image:$RESOLVE_RESULT" "validate-container:$VALIDATE_RESULT"; do
+            for pair in "build-and-test:$BUILD_RESULT" "end-to-end-test:$E2E_RESULT" "resolve-image:$RESOLVE_RESULT" "validate-container:$VALIDATE_RESULT"; do
               name="${pair%%:*}"
               result="${pair#*:}"
               if [[ "$result" != "skipped" ]]; then
@@ -536,7 +537,7 @@ jobs:
             exit 0
           fi
 
-          for pair in "build-and-test:$BUILD_RESULT" "resolve-image:$RESOLVE_RESULT"; do
+          for pair in "build-and-test:$BUILD_RESULT" "end-to-end-test:$E2E_RESULT" "resolve-image:$RESOLVE_RESULT"; do
             name="${pair%%:*}"
             result="${pair#*:}"
             if [[ "$result" != "success" ]]; then
