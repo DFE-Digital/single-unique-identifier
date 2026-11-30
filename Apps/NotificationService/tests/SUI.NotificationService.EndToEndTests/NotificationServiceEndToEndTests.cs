@@ -28,7 +28,6 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
     private readonly string _receiptsTableName;
     private readonly TableClient _suppliersTableClient;
     private readonly TableClient _receiptsTableClient;
-    private readonly MeshSandboxClient _meshSandboxClient = new();
     private readonly string _testNhsNumber = GenerateValidTestNhsNumber();
     private readonly string _supplierId = $"e2e-supplier-{Guid.NewGuid():N}";
     private readonly string _secretKeyVaultRef = $"e2e-secret-{Guid.NewGuid():N}";
@@ -95,13 +94,14 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
             {
                 try
                 {
-                    var remainingMessages = await _meshSandboxClient.GetInboxMessageIdsAsync();
+                    using var meshSandboxClient = new MeshSandboxClient();
+                    var remainingMessages = await meshSandboxClient.GetInboxMessageIdsAsync();
                     if (remainingMessages.Contains(_seededMessageId, StringComparer.Ordinal))
                     {
-                        await _meshSandboxClient.AcknowledgeMessageAsync(_seededMessageId);
+                        await meshSandboxClient.AcknowledgeMessageAsync(_seededMessageId);
                     }
                 }
-                catch
+                catch (Exception)
                 {
                     // Best-effort cleanup so a failed assertion does not mask the original failure.
                 }
@@ -113,8 +113,6 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
             {
                 await _webhookStub.DisposeAsync();
             }
-
-            _meshSandboxClient.Dispose();
         }
     }
 
@@ -122,11 +120,12 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
     public async Task ShouldDeliverSignedWebhookPersistReceiptAndRemoveMeshMessage_WhenValidNotificationIsQueued()
     {
         // Arrange: seed a realistic pds-record-change-2 notification into the MESH sandbox
-        var seeded = await _meshSandboxClient.SendPdsRecordChangeAsync(_testNhsNumber);
+        using var meshSandboxClient = new MeshSandboxClient();
+        var seeded = await meshSandboxClient.SendPdsRecordChangeAsync(_testNhsNumber);
         _seededMessageId = seeded.MessageId;
         _seededEventId = seeded.BundleId.ToString();
 
-        var inboxBefore = await _meshSandboxClient.GetInboxMessageIdsAsync();
+        var inboxBefore = await meshSandboxClient.GetInboxMessageIdsAsync();
         Assert.Contains(seeded.MessageId, inboxBefore);
 
         var expectedCertHash = _webhookStub!.ServerCertificate.GetCertHash(
@@ -190,7 +189,7 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
         Assert.Equal(202, receipt.HttpStatusCode);
 
         // Assert 4: MESH mailbox message was acknowledged and removed from the inbox
-        var inboxAfter = await _meshSandboxClient.GetInboxMessageIdsAsync();
+        var inboxAfter = await meshSandboxClient.GetInboxMessageIdsAsync();
         Assert.DoesNotContain(seeded.MessageId, inboxAfter);
     }
 
@@ -201,11 +200,12 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
         // Arrange: configure the stub supplier endpoint to reject deliveries with a retryable 503
         _webhookStub!.ResponseStatusCode = StatusCodes.Status503ServiceUnavailable;
 
-        var seeded = await _meshSandboxClient.SendPdsRecordChangeAsync(_testNhsNumber);
+        using var meshSandboxClient = new MeshSandboxClient();
+        var seeded = await meshSandboxClient.SendPdsRecordChangeAsync(_testNhsNumber);
         _seededMessageId = seeded.MessageId;
         _seededEventId = seeded.BundleId.ToString();
 
-        var inboxBefore = await _meshSandboxClient.GetInboxMessageIdsAsync();
+        var inboxBefore = await meshSandboxClient.GetInboxMessageIdsAsync();
         Assert.Contains(seeded.MessageId, inboxBefore);
 
         var expectedCertHash = _webhookStub.ServerCertificate.GetCertHash(HashAlgorithmName.SHA256);
@@ -231,7 +231,7 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
         Assert.False(receiptResponse.HasValue);
 
         // Assert 4: MESH mailbox message remains unacknowledged for retry on the next run
-        var inboxAfter = await _meshSandboxClient.GetInboxMessageIdsAsync();
+        var inboxAfter = await meshSandboxClient.GetInboxMessageIdsAsync();
         Assert.Contains(seeded.MessageId, inboxAfter);
     }
 

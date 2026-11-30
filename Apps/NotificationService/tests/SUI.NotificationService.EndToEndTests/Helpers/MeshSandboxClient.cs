@@ -68,7 +68,7 @@ public sealed class MeshSandboxClient : IDisposable
             CultureInfo.InvariantCulture
         );
 
-        var templatePath = Path.Combine(
+        var templatePath = Path.Join(
             AppContext.BaseDirectory,
             "Fixtures",
             "pds-record-change-2-notification.template.json"
