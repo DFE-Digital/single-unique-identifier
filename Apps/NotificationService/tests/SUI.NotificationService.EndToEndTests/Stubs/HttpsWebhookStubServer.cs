@@ -5,10 +5,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace SUI.NotificationService.EndToEndTests.Stubs;
@@ -96,11 +93,11 @@ public sealed class HttpsWebhookStubServer : IAsyncDisposable
                     await context.Request.Body.CopyToAsync(memoryStream, context.RequestAborted);
                     var rawBody = memoryStream.ToArray();
 
-                    var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                    foreach (var header in context.Request.Headers)
-                    {
-                        headers[header.Key] = header.Value.ToString();
-                    }
+                    var headers = context.Request.Headers.ToDictionary(
+                        h => h.Key,
+                        h => h.Value.ToString(),
+                        StringComparer.OrdinalIgnoreCase
+                    );
 
                     receivedRequests.Enqueue(
                         new CapturedWebhookRequest(
@@ -119,13 +116,8 @@ public sealed class HttpsWebhookStubServer : IAsyncDisposable
 
             await app.StartAsync(cancellationToken);
 
-            var addresses = app
-                .Services.GetRequiredService<IServer>()
-                .Features.Get<IServerAddressesFeature>()
-                ?.Addresses;
-
             var boundAddress =
-                addresses?.FirstOrDefault()
+                app.Urls.FirstOrDefault()
                 ?? throw new InvalidOperationException(
                     "Failed to determine Kestrel stub server address."
                 );
