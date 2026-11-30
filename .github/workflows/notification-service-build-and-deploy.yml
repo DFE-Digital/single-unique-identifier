@@ -48,6 +48,7 @@ on:
     paths:
       - Apps/NotificationService/**
       - Libs/**
+      - compose.yaml
       - scripts/pds-record-change-2-notification.template.json
       - terraform/notification-service/**
       - terraform/core/**
@@ -91,6 +92,7 @@ jobs:
               - Directory.Build.props
               - Directory.Build.targets
               - Directory.Packages.props
+              - compose.yaml
               - scripts/pds-record-change-2-notification.template.json
               - terraform/notification-service/**
               - terraform/core/**
@@ -121,6 +123,81 @@ jobs:
       upload_artifacts: ${{ (github.event_name == 'workflow_dispatch' && inputs.upload_artifacts) || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
       skip_tests: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_tests }}
       skip_scans: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_scans }}
+
+  end-to-end-test:
+    name: Notification Service - end-to-end tests
+    needs: detect-changes
+    if: ${{ github.event_name != 'pull_request' || needs.detect-changes.outputs.has_changes == 'true' }}
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    env:
+      NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Skip end-to-end tests when requested
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.skip_tests }}
+        run: echo "Skipping end-to-end tests (skip_tests=true)."
+
+      - name: Checkout repository
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Create NuGet packages directory
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
+        run: mkdir -p ${{ github.workspace }}/.nuget/packages
+
+      - name: Setup .NET
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            global.json
+            nuget.config
+            Apps/NotificationService/**/*.csproj
+            Apps/NotificationService/**/packages.lock.json
+            Libs/**/*.csproj
+            Libs/**/packages.lock.json
+        env:
+          NUGET_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up NuGet authentication
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
+        run: |
+          dotnet nuget update source DFEDigital --username ${{ github.actor }} --password ${{ secrets.GITHUB_TOKEN }} --store-password-in-clear-text
+
+      - name: Restore end-to-end test dependencies
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
+        run: |
+          dotnet restore Apps/NotificationService/tests/SUI.NotificationService.EndToEndTests/SUI.NotificationService.EndToEndTests.csproj \
+            --locked-mode \
+            -p:RestorePackagesWithLockFile=true
+
+      - name: Start Azurite and MESH sandbox
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
+        run: |
+          docker compose up -d --wait azurite mesh_sandbox
+          for i in {1..30}; do
+            (echo > /dev/tcp/127.0.0.1/10002) >/dev/null 2>&1 && exit 0
+            sleep 0.5
+          done
+          echo "Azurite Table Storage port 10002 did not become ready in time."
+          exit 1
+
+      - name: Run end-to-end tests
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
+        run: |
+          dotnet test Apps/NotificationService/tests/SUI.NotificationService.EndToEndTests/SUI.NotificationService.EndToEndTests.csproj \
+            --no-restore \
+            --verbosity normal \
+            --filter "Category=EndToEnd"
+
+      - name: Stop Azurite and MESH sandbox
+        if: ${{ always() && !(github.event_name == 'workflow_dispatch' && inputs.skip_tests) }}
+        run: docker compose down azurite mesh_sandbox
 
   resolve-image:
     name: Resolve container image
@@ -159,6 +236,7 @@ jobs:
     if: ${{ github.event_name != 'pull_request' }}
     needs:
       - build-and-test
+      - end-to-end-test
       - resolve-image
     timeout-minutes: 20
     runs-on: ubuntu-latest
@@ -426,7 +504,7 @@ jobs:
   # so this always-running job provides a stable check name that passes on skip or success.
   ci-gate:
     name: Notification Service - CI Gate
-    needs: [ detect-changes, build-and-test, resolve-image, validate-container ]
+    needs: [ detect-changes, build-and-test, end-to-end-test, resolve-image, validate-container ]
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
@@ -436,6 +514,7 @@ jobs:
           DETECT_RESULT: ${{ needs.detect-changes.result }}
           HAS_CHANGES: ${{ needs.detect-changes.outputs.has_changes }}
           BUILD_RESULT: ${{ needs.build-and-test.result }}
+          E2E_RESULT: ${{ needs.end-to-end-test.result }}
           RESOLVE_RESULT: ${{ needs.resolve-image.result }}
           VALIDATE_RESULT: ${{ needs.validate-container.result }}
         run: |
@@ -446,7 +525,7 @@ jobs:
           fi
 
           if [[ "$GITHUB_EVENT_NAME" == "pull_request" && "$HAS_CHANGES" != "true" ]]; then
-            for pair in "build-and-test:$BUILD_RESULT" "resolve-image:$RESOLVE_RESULT" "validate-container:$VALIDATE_RESULT"; do
+            for pair in "build-and-test:$BUILD_RESULT" "end-to-end-test:$E2E_RESULT" "resolve-image:$RESOLVE_RESULT" "validate-container:$VALIDATE_RESULT"; do
               name="${pair%%:*}"
               result="${pair#*:}"
               if [[ "$result" != "skipped" ]]; then
@@ -458,7 +537,7 @@ jobs:
             exit 0
           fi
 
-          for pair in "build-and-test:$BUILD_RESULT" "resolve-image:$RESOLVE_RESULT"; do
+          for pair in "build-and-test:$BUILD_RESULT" "end-to-end-test:$E2E_RESULT" "resolve-image:$RESOLVE_RESULT"; do
             name="${pair%%:*}"
             result="${pair#*:}"
             if [[ "$result" != "success" ]]; then

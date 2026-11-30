@@ -10,7 +10,7 @@ namespace SUI.NotificationService;
 
 internal static class NotificationServiceHost
 {
-    public static IHost Build(string[] args)
+    public static HostApplicationBuilder CreateBuilder(string[] args)
     {
         var settings = new HostApplicationBuilderSettings
         {
@@ -28,6 +28,8 @@ internal static class NotificationServiceHost
         builder.Services.AddSupplierWebhookDelivery();
         builder.Services.AddNotificationServiceInfrastructure(builder.Configuration, credential);
 
-        return builder.Build();
+        return builder;
     }
+
+    public static IHost Build(string[] args) => CreateBuilder(args).Build();
 }

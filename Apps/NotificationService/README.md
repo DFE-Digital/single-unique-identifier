@@ -268,10 +268,17 @@ Ctrl+C and termination signals request graceful cancellation through the applica
 
 ## Run the automated tests
 
-From the repository root, run:
+To run unit and integration tests (requires Azurite via `docker compose up -d azurite`), run from the repository root:
 
 ```bash
-dotnet test Apps/NotificationService/NotificationService.slnx
+dotnet test Apps/NotificationService/NotificationService.slnx --filter "Category!=EndToEnd"
+```
+
+To run the service-level end-to-end tests against the local MESH sandbox and Azurite, start both containers first:
+
+```bash
+docker compose up -d --wait azurite mesh_sandbox
+dotnet test Apps/NotificationService/tests/SUI.NotificationService.EndToEndTests/SUI.NotificationService.EndToEndTests.csproj --filter "Category=EndToEnd"
 ```
 
 ## Container image
