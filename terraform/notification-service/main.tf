@@ -215,11 +215,18 @@ resource "azurerm_storage_account_queue_properties" "notification_service" {
   depends_on = [azurerm_storage_account_network_rules.notification_service]
 }
 
-# The table is created through ARM, rather than the Storage data plane, so the
+# The tables are created through ARM, rather than the Storage data plane, so the
 # deployment remains possible after public network access is denied.
 resource "azapi_resource" "supplier_webhooks" {
   type      = "Microsoft.Storage/storageAccounts/tableServices/tables@2023-05-01"
   name      = "SupplierWebhooks"
+  parent_id = "${azurerm_storage_account.notification_service.id}/tableServices/default"
+  body      = {}
+}
+
+resource "azapi_resource" "webhook_receipts" {
+  type      = "Microsoft.Storage/storageAccounts/tableServices/tables@2023-05-01"
+  name      = "WebhookReceipts"
   parent_id = "${azurerm_storage_account.notification_service.id}/tableServices/default"
   body      = {}
 }
@@ -270,6 +277,7 @@ resource "azurerm_storage_account_network_rules" "notification_service" {
   # public firewall is closed.
   depends_on = [
     azapi_resource.supplier_webhooks,
+    azapi_resource.webhook_receipts,
     azurerm_private_endpoint.storage_table,
   ]
 }
@@ -376,6 +384,16 @@ resource "azurerm_container_app_job" "notification_service" {
       env {
         name  = "TableStorage__ServiceUri"
         value = azurerm_storage_account.notification_service.primary_table_endpoint
+      }
+
+      env {
+        name  = "TableStorage__SupplierWebhooksTableName"
+        value = azapi_resource.supplier_webhooks.name
+      }
+
+      env {
+        name  = "TableStorage__WebhookReceiptsTableName"
+        value = azapi_resource.webhook_receipts.name
       }
 
       env {
