@@ -193,3 +193,66 @@ it('guards the legacy build and deploy entry points while preserving PR validati
   assert.match(standalone.jobs['resolve-app'].if, flag);
   assert.equal(standalone.jobs.deploy.needs, 'resolve-app');
 });
+
+it('declares and explicitly forwards promotion secrets through promotion and rollback', () => {
+  const componentRelease = readWorkflow(new URL('../workflows/release-component.yml', import.meta.url));
+  const promotion = readWorkflow(new URL('../workflows/promote-get-an-identifier.yml', import.meta.url));
+  const deployment = readWorkflow(new URL('../workflows/deploy-verified-functionapp.yml', import.meta.url));
+  const rollback = readWorkflow(new URL('../workflows/rollback-get-an-identifier.yml', import.meta.url));
+
+  const declarations = {
+    PROMOTION_AZURE_CLIENT_ID: { required: true },
+    PROMOTION_AZURE_TENANT_ID: { required: true },
+    PROMOTION_AZURE_SUBSCRIPTION_ID: { required: true },
+    PROMOTION_SMOKE_TEST_BASE_URL: { required: true },
+    PROMOTION_SMOKE_TEST_TOKEN_URL: { required: true },
+    PROMOTION_SMOKE_TEST_CLIENT_IDS_JSON_MAP: { required: true },
+    PROMOTION_SMOKE_TEST_CLIENT_SECRETS_JSON_MAP: { required: true },
+    PROMOTION_SMOKE_TEST_AUTH_SCOPE: { required: false },
+  };
+
+  const forwarding = Object.fromEntries(
+    Object.keys(declarations).map((name) => [
+      name, '${{ secrets.' + name + ' }}',
+    ]),
+  );
+
+  for (const [name, calledWorkflow] of [
+    ['component release', componentRelease],
+    ['promotion', promotion],
+    ['deployment', deployment],
+  ]) {
+    assert.deepEqual(
+      calledWorkflow.on.workflow_call.secrets,
+      declarations,
+      `${name} must declare the promotion secrets`,
+    );
+  }
+
+  for (const [name, job] of [
+    ['cut-release', releaseJob],
+    ['promote-get-an-identifier', componentRelease.jobs['promote-get-an-identifier']],
+    ['d01', promotion.jobs.d01],
+    ['d02', promotion.jobs.d02],
+    ['d03', promotion.jobs.d03],
+    ['rollback', rollback.jobs.rollback],
+  ]) {
+    assert.deepEqual(
+      job.secrets,
+      forwarding,
+      `${name} must explicitly forward the promotion secrets`,
+    );
+  }
+
+  for (const [name, job] of [
+    ['publication', componentRelease.jobs.publish],
+    ['promotion verification', promotion.jobs.verify],
+    ['rollback verification', rollback.jobs.verify],
+  ]) {
+    assert.equal(
+      job.secrets,
+      undefined,
+      `${name} must not receive deployment secrets`,
+    );
+  }
+});

@@ -6,6 +6,23 @@ on:
       release_id:
         type: string
         required: true
+    secrets:
+      PROMOTION_AZURE_CLIENT_ID:
+        required: true
+      PROMOTION_AZURE_TENANT_ID:
+        required: true
+      PROMOTION_AZURE_SUBSCRIPTION_ID:
+        required: true
+      PROMOTION_SMOKE_TEST_BASE_URL:
+        required: true
+      PROMOTION_SMOKE_TEST_TOKEN_URL:
+        required: true
+      PROMOTION_SMOKE_TEST_CLIENT_IDS_JSON_MAP:
+        required: true
+      PROMOTION_SMOKE_TEST_CLIENT_SECRETS_JSON_MAP:
+        required: true
+      PROMOTION_SMOKE_TEST_AUTH_SCOPE:
+        required: false
 
 permissions: {}
 
@@ -41,6 +58,15 @@ jobs:
       source_sha: ${{ needs.verify.outputs.source_sha }}
       digest: ${{ needs.verify.outputs.digest }}
       smoke_test_project: Apps/GetAnIdentifier/tests/SUI.GetAnIdentifier.SmokeTests/SUI.GetAnIdentifier.SmokeTests.csproj
+    secrets:
+      PROMOTION_AZURE_CLIENT_ID: ${{ secrets.PROMOTION_AZURE_CLIENT_ID }}
+      PROMOTION_AZURE_TENANT_ID: ${{ secrets.PROMOTION_AZURE_TENANT_ID }}
+      PROMOTION_AZURE_SUBSCRIPTION_ID: ${{ secrets.PROMOTION_AZURE_SUBSCRIPTION_ID }}
+      PROMOTION_SMOKE_TEST_BASE_URL: ${{ secrets.PROMOTION_SMOKE_TEST_BASE_URL }}
+      PROMOTION_SMOKE_TEST_TOKEN_URL: ${{ secrets.PROMOTION_SMOKE_TEST_TOKEN_URL }}
+      PROMOTION_SMOKE_TEST_CLIENT_IDS_JSON_MAP: ${{ secrets.PROMOTION_SMOKE_TEST_CLIENT_IDS_JSON_MAP }}
+      PROMOTION_SMOKE_TEST_CLIENT_SECRETS_JSON_MAP: ${{ secrets.PROMOTION_SMOKE_TEST_CLIENT_SECRETS_JSON_MAP }}
+      PROMOTION_SMOKE_TEST_AUTH_SCOPE: ${{ secrets.PROMOTION_SMOKE_TEST_AUTH_SCOPE }}
 
   d02:
     name: Deploy release ${{ inputs.release_id }} to d02
@@ -59,6 +85,15 @@ jobs:
       digest: ${{ needs.verify.outputs.digest }}
       smoke_test_project: Apps/GetAnIdentifier/tests/SUI.GetAnIdentifier.SmokeTests/SUI.GetAnIdentifier.SmokeTests.csproj
       requires_smoke_auth_scope: true
+    secrets:
+      PROMOTION_AZURE_CLIENT_ID: ${{ secrets.PROMOTION_AZURE_CLIENT_ID }}
+      PROMOTION_AZURE_TENANT_ID: ${{ secrets.PROMOTION_AZURE_TENANT_ID }}
+      PROMOTION_AZURE_SUBSCRIPTION_ID: ${{ secrets.PROMOTION_AZURE_SUBSCRIPTION_ID }}
+      PROMOTION_SMOKE_TEST_BASE_URL: ${{ secrets.PROMOTION_SMOKE_TEST_BASE_URL }}
+      PROMOTION_SMOKE_TEST_TOKEN_URL: ${{ secrets.PROMOTION_SMOKE_TEST_TOKEN_URL }}
+      PROMOTION_SMOKE_TEST_CLIENT_IDS_JSON_MAP: ${{ secrets.PROMOTION_SMOKE_TEST_CLIENT_IDS_JSON_MAP }}
+      PROMOTION_SMOKE_TEST_CLIENT_SECRETS_JSON_MAP: ${{ secrets.PROMOTION_SMOKE_TEST_CLIENT_SECRETS_JSON_MAP }}
+      PROMOTION_SMOKE_TEST_AUTH_SCOPE: ${{ secrets.PROMOTION_SMOKE_TEST_AUTH_SCOPE }}
 
   d03:
     name: Deploy release ${{ inputs.release_id }} to d03
@@ -77,3 +112,12 @@ jobs:
       digest: ${{ needs.verify.outputs.digest }}
       smoke_test_project: Apps/GetAnIdentifier/tests/SUI.GetAnIdentifier.SmokeTests/SUI.GetAnIdentifier.SmokeTests.csproj
       requires_smoke_auth_scope: true
+    secrets:
+      PROMOTION_AZURE_CLIENT_ID: ${{ secrets.PROMOTION_AZURE_CLIENT_ID }}
+      PROMOTION_AZURE_TENANT_ID: ${{ secrets.PROMOTION_AZURE_TENANT_ID }}
+      PROMOTION_AZURE_SUBSCRIPTION_ID: ${{ secrets.PROMOTION_AZURE_SUBSCRIPTION_ID }}
+      PROMOTION_SMOKE_TEST_BASE_URL: ${{ secrets.PROMOTION_SMOKE_TEST_BASE_URL }}
+      PROMOTION_SMOKE_TEST_TOKEN_URL: ${{ secrets.PROMOTION_SMOKE_TEST_TOKEN_URL }}
+      PROMOTION_SMOKE_TEST_CLIENT_IDS_JSON_MAP: ${{ secrets.PROMOTION_SMOKE_TEST_CLIENT_IDS_JSON_MAP }}
+      PROMOTION_SMOKE_TEST_CLIENT_SECRETS_JSON_MAP: ${{ secrets.PROMOTION_SMOKE_TEST_CLIENT_SECRETS_JSON_MAP }}
+      PROMOTION_SMOKE_TEST_AUTH_SCOPE: ${{ secrets.PROMOTION_SMOKE_TEST_AUTH_SCOPE }}
