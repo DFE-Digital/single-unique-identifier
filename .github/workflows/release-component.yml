@@ -9,6 +9,23 @@ on:
       release_tag:
         type: string
         required: true
+    secrets:
+      PROMOTION_AZURE_CLIENT_ID:
+        required: true
+      PROMOTION_AZURE_TENANT_ID:
+        required: true
+      PROMOTION_AZURE_SUBSCRIPTION_ID:
+        required: true
+      PROMOTION_SMOKE_TEST_BASE_URL:
+        required: true
+      PROMOTION_SMOKE_TEST_TOKEN_URL:
+        required: true
+      PROMOTION_SMOKE_TEST_CLIENT_IDS_JSON_MAP:
+        required: true
+      PROMOTION_SMOKE_TEST_CLIENT_SECRETS_JSON_MAP:
+        required: true
+      PROMOTION_SMOKE_TEST_AUTH_SCOPE:
+        required: false
 
 permissions: {}
 
@@ -48,3 +65,12 @@ jobs:
       id-token: write
     with:
       release_id: ${{ needs.publish.outputs.release_id }}
+    secrets:
+      PROMOTION_AZURE_CLIENT_ID: ${{ secrets.PROMOTION_AZURE_CLIENT_ID }}
+      PROMOTION_AZURE_TENANT_ID: ${{ secrets.PROMOTION_AZURE_TENANT_ID }}
+      PROMOTION_AZURE_SUBSCRIPTION_ID: ${{ secrets.PROMOTION_AZURE_SUBSCRIPTION_ID }}
+      PROMOTION_SMOKE_TEST_BASE_URL: ${{ secrets.PROMOTION_SMOKE_TEST_BASE_URL }}
+      PROMOTION_SMOKE_TEST_TOKEN_URL: ${{ secrets.PROMOTION_SMOKE_TEST_TOKEN_URL }}
+      PROMOTION_SMOKE_TEST_CLIENT_IDS_JSON_MAP: ${{ secrets.PROMOTION_SMOKE_TEST_CLIENT_IDS_JSON_MAP }}
+      PROMOTION_SMOKE_TEST_CLIENT_SECRETS_JSON_MAP: ${{ secrets.PROMOTION_SMOKE_TEST_CLIENT_SECRETS_JSON_MAP }}
+      PROMOTION_SMOKE_TEST_AUTH_SCOPE: ${{ secrets.PROMOTION_SMOKE_TEST_AUTH_SCOPE }}
