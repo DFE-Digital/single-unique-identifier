@@ -43,7 +43,7 @@ This direction is not yet implemented end to end:
 | Notification Service      | The orchestrator retrieves and parses MESH messages. Supplier webhook register and signed delivery components exist but are not invoked; webhook dispatch and MESH acknowledgement are not yet wired into the lifecycle flow. |
 | Supplier webhook contract | Draft, pending acknowledgement-timeout agreement and technical / information-governance reviews.                                                                                                                              |
 
-See the [Get an Identifier as-built design](./Docs/Design/GetAnIdentifier/AsBuilt.md), [Notification Service README](./Apps/NotificationService/README.md), [accepted MNS decisions](./Docs/architecture/decisions/index.md#accepted-get-an-identifier-decisions) and [draft supplier lifecycle contract](./Docs/Design/Notifications-Webhooks/SupplierLifecycle/V1/Index.md) for the evidence and detailed boundaries.
+See the [Get an Identifier as-built design](./Docs/Design/GetAnIdentifier/AsBuilt.md), [Notification Service README](./Apps/NotificationService/README.md), [architecture decisions](./Docs/adrs/README.md) and [draft supplier lifecycle contract](./Docs/Design/Notifications-Webhooks/SupplierLifecycle/V1/Index.md) for the evidence and detailed boundaries.
 
 Earlier `MATCH`, `FIND`, `FETCH`, distributed discovery, custodian polling and jobs designs remain as historical or proposed architectural material. They do not define the current primary Alpha service scope. MESH mailbox polling and scheduled Notification Service execution are separate from that earlier distributed discovery model.
 
