@@ -10,7 +10,7 @@ This document builds on:
 * [Authentication and API Edge Strategy](./Index.md),
 * [Authentication Baseline and Security Model](./BaselineSecurityModel.md),
 * [Authentication Environment Strategy](./EnvironmentStrategy.md), and
-* [ADR-SUI-0011: Authentication and trust boundaries for SUI APIs](../../Architecture%20decisions/Systems%20landscape/0011-authentication-and-trust-boundaries-for-sui-apis.md).
+* [ADR-0013: Authentication and Trust Boundaries for SUI APIs](../../adrs/0013-authentication-and-trust-boundaries-for-sui-apis.md).
 
 
 ## 1. Purpose
