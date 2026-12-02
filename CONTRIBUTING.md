@@ -88,3 +88,38 @@ SUI_SKIP_GITLEAKS=1 git commit
 ```
 
 It is recommended that you install the CSharpier extension for your preferred IDE to allow you to format code as you work on it. This is especially useful when combined with the "format on save" feature of most editors. Please follow the official [Editor Integration](https://csharpier.com/docs/Editors) documentation for guidance on how to set this up for your preferred editor.
+
+### Dependency Management & Dependabot
+
+We use Dependabot to keep dependencies up to date and remediate security vulnerabilities. All team members are responsible for keeping the dependency queue healthy.
+
+#### Remediation Time Windows
+
+Dependency PRs and security alerts must be remediated within the following timeframes from when the PR is opened:
+
+| Type / Severity | Remediation Window | Action Required |
+| :--- | :--- | :--- |
+| **Critical / High Security** | 24 hours (1 business days) | Prioritize over feature work; patch or apply mitigation. |
+| **Medium / Low Security** | 7 business days | Triage and merge during normal sprint work. |
+| **Routine Updates (Patch/Minor)** | 14 business days | Triage and plan for the following sprint. |
+| **Major Version Updates** | 30 days | Create a spike to assess breaking changes; if non-trivial, triage and plan for a future sprint. |
+
+NOTE: Severity is displayed on the dependabot alert and isn't shown on the PR.
+
+#### Ownership & Accountability
+
+The team as a whole take responsibility of the Dependabot PRs and whoever is available should pick the work up following the above priority
+
+#### Resolution Process
+
+1. **Check CI Status:** If all automated checks pass on a patch/minor update, review the changelog for obvious breaking changes and merge.
+2. **Handle Failures:** If CI fails, pull the branch locally to diagnose. If the fix is trivial, push a commit to the Dependabot branch and merge.
+3. **Deferral:** Never leave a PR open indefinitely. If an update must be delayed (e.g., major breaking change), comment with the reason, link a tracking ticket, and close the PR with `@dependabot ignore this major version` (or the relevant scope).
+
+#### Reminder Schedule
+
+Automated reminders are posted to `#[your-team-channel]` via **[Slack/Teams integration or GitHub Action]**:
+
+* **Cadence:** Every **Monday at 8:00AM** listing open Dependabot PRs. This aligns to our sprint refinement sessions and allows us to catch open PRs within the correct remediation window
+* **Urgent Alerts:** Immediate notification for Critical/High security vulnerabilities.
+* **Review:** If notifications become noisy or refinement sessions change, any team member can propose a schedule change.
