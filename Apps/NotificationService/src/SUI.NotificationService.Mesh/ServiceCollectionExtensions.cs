@@ -135,7 +135,7 @@ public static class ServiceCollectionExtensions
         var chainPolicy = new X509ChainPolicy
         {
             TrustMode = X509ChainTrustMode.CustomRootTrust,
-            RevocationMode = X509RevocationMode.Online,
+            RevocationMode = X509RevocationMode.NoCheck,
             RevocationFlag = X509RevocationFlag.ExcludeRoot,
         };
         chainPolicy.CustomTrustStore.Add(root);
