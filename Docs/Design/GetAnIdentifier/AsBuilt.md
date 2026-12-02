@@ -96,7 +96,7 @@ The current Get an Identifier request path stops after PDS matching and returnin
 Related MNS decisions:
 
 - [ADR-0023: MNS Integration](../../adrs/0023-nhs-mns-integration.md) (`Accepted`): use MESH as the Alpha notification transport.
-- [ADR-0024: Avoiding Duplicate MNS Subscriptions](../../adrs/0024-mns-duplicate-avoidance.md) (`Superseded`): originally proposed per-person subscriptions with asynchronous duplicate cleanup, since replaced by two environment-wide `pds-record-change-2` subscriptions (`scripts/mns_subscribe/subscribe.cs`) while retaining the directive not to persist NHS numbers.
+- [ADR-0024: Avoiding Duplicate MNS Subscriptions](../../adrs/0024-mns-duplicate-avoidance.md) (`Superseded`): originally proposed per-person subscriptions with asynchronous duplicate cleanup, since replaced by a single environment-wide `pds-record-change-2` subscription (`scripts/mns_subscribe/subscribe.cs`) while retaining the directive not to persist NHS numbers.
 
 The [Notification Service README](../../../Apps/NotificationService/README.md) describes its host, register, signed delivery, and MESH acknowledgement behaviour. The [supplier lifecycle webhook contract v1](../Notifications-Webhooks/SupplierLifecycle/V1/Index.md) remains Draft.
 
