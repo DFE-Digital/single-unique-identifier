@@ -93,11 +93,11 @@ Get an Identifier is the main vendor-facing API for Alpha. The agreed direction 
 
 The current Get an Identifier request path stops after PDS matching and returning the response. It does not create MNS subscriptions, maintain identifier-to-custodian associations, or register or deliver webhooks.
 
-The accepted decisions are:
+Related MNS decisions:
 
-- [MNS integration](../../architecture/decisions/System/GetAnIdentifier/0001-NHS-MNS-integration.md): use MESH as the Alpha notification transport.
-- [Duplicate MNS subscription avoidance](../../architecture/decisions/System/GetAnIdentifier/0002-mns-duplicate-avoidance.md): subscribe first and remove duplicates asynchronously. Subscription creation and cleanup are not implemented in this request path.
+- [ADR-0023: MNS Integration](../../adrs/0023-nhs-mns-integration.md) (`Accepted`): use MESH as the Alpha notification transport.
+- [ADR-0024: Avoiding Duplicate MNS Subscriptions](../../adrs/0024-mns-duplicate-avoidance.md) (`Superseded`): originally proposed per-person subscriptions with asynchronous duplicate cleanup, since replaced by two environment-wide `pds-record-change-2` subscriptions (`scripts/mns_subscribe/subscribe.cs`) while retaining the directive not to persist NHS numbers.
 
-The [Notification Service README](../../../Apps/NotificationService/README.md) describes its current host, register and signed delivery components and the remaining orchestration work. MESH message retrieval and parsing are implemented in the Notification Service; webhook dispatch and MESH acknowledgement are not yet wired into its orchestrator. The [supplier lifecycle webhook contract v1](../Notifications-Webhooks/SupplierLifecycle/V1/Index.md) remains Draft.
+The [Notification Service README](../../../Apps/NotificationService/README.md) describes its host, register, signed delivery, and MESH acknowledgement behaviour. The [supplier lifecycle webhook contract v1](../Notifications-Webhooks/SupplierLifecycle/V1/Index.md) remains Draft.
 
-The earlier [distributed discovery webhook design](../Notifications-Webhooks/Index.md), polling-based `FIND` / `FETCH`, jobs and results material does not describe the current primary Alpha scope. The older [NEMS / MNS landscape ADR](../../architecture/decisions/Systems%20landscape/0014-demographic-event-integration-nems-mns.md) remains Draft; use the accepted Get an Identifier MNS decisions above for the current transport and subscription approach.
+The earlier [distributed discovery webhook design](../Notifications-Webhooks/Index.md), polling-based `FIND` / `FETCH`, jobs and results material does not describe the current primary Alpha scope. The older [NEMS / MNS landscape ADR](../../adrs/0016-demographic-event-integration-nems-mns.md) is Superseded by [ADR-0023](../../adrs/0023-nhs-mns-integration.md).
