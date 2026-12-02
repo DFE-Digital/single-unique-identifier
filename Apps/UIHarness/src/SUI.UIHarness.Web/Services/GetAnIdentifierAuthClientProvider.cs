@@ -25,6 +25,4 @@ public class GetAnIdentifierAuthClientProvider : IGetAnIdentifierAuthClientProvi
         }
         return clients.ToArray();
     }
-
-    private record AuthStore(AuthClient[]? Clients);
 }
