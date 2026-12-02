@@ -22,8 +22,7 @@ Use app READMEs and as-built documentation for implemented behaviour, accepted A
 
 ### Architecture
 
-- [Architecture models and their scope](./architecture/models/README.md)
-- [Architecture decisions and current direction](./architecture/decisions/index.md)
+- [Architecture decisions and current direction](./adrs/README.md)
 
 ### Design
 

@@ -12,7 +12,7 @@ The supplier webhook register repository, Key Vault secret client and HMAC-SHA25
 
 The intended acknowledgement boundary is successful webhook delivery to suppliers. If there is an instance of several messages in an execution carry the same NHS number, the duplicates will not be treated any differently. The chances of duplicates occuring will not be high, if at all.
 
-MESH is the [accepted Alpha transport](../../Docs/architecture/decisions/System/GetAnIdentifier/0001-NHS-MNS-integration.md) for two MNS `pds-record-change-2` subscriptions (`changed_gp=True` and `changed_nhsnumber=True`) covering all persons under 18.
+MESH is the [accepted Alpha transport](../../Docs/adrs/0023-nhs-mns-integration.md) for a single MNS `pds-record-change-2` subscription (`subjectage<18 AND (changed_gp=True OR changed_nhsnumber=True)`) covering all persons under 18.
 
 The [supplier lifecycle webhook contract v1](../../Docs/Design/Notifications-Webhooks/SupplierLifecycle/V1/Index.md) remains Draft pending technical and information-governance reviews and agreement of the acknowledgement timeout. The delivery component currently uses a three-second HTTP timeout; this does not make the proposed contract timeout an agreed SLA.
 
@@ -107,8 +107,7 @@ Messages are read from an NHS MESH mailbox, configured under the `NhsMeshConfig`
 | `MailboxPassword`    | Mailbox password used to build the `NHSMESH` authorisation header.                                                                                              |
 | `SharedKey`          | Shared key used to HMAC that header.                                                                                                                            |
 | `AcceptLocalDevCert` | Optional, default `false`. Accepts the local sandbox's self-signed certificate. Startup fails if this is `true` and `MailboxBaseUrl` is not a loopback address. |
-| `MailboxMTLSPfx` | Base64 of the NHS-issued client PFX (certificate and private key), presented for mutual TLS. Required when `AcceptLocalDevCert` is `false`. Populated at runtime from Key Vault when not supplied directly in local configuration. |
-| `MailboxMTLSPfxCertName` | Optional, default `nhs-mesh-mailbox-certificate`. Name of the Key Vault certificate/secret holding the client PFX, fetched at runtime when `AcceptLocalDevCert` is `false` and `MailboxMTLSPfx` is not set. |
+| `MailboxMTLSPfx` | Base64 of the NHS-issued client PFX (certificate and private key), presented for mutual TLS. Required when `AcceptLocalDevCert` is `false`. Loaded from Key Vault configuration when `KeyVault:VaultUri` is set, or supplied directly in local configuration. |
 | `MailboxMTLSPfxPassword` | Optional password for `MailboxMTLSPfx`. Leave empty when the value comes from a Key Vault certificate. |
 | `MailboxRootCA` | Base64 of the NHS root CA certificate (PEM or DER), e.g. NHS INT Root G2. The only trust anchor for the MESH server certificate. Required when `AcceptLocalDevCert` is `false`. |
 | `MailboxIntermediateCA` | Base64 of the NHS intermediate CA certificate (PEM or DER) issued by `MailboxRootCA`, e.g. NHS INT Authentication G2. Required when `AcceptLocalDevCert` is `false`. |
@@ -127,8 +126,8 @@ bundle to build. Certificates are passed as base64 content, never as file paths.
 with `dotnet user-secrets` from `src/SUI.NotificationService`, for example
 `dotnet user-secrets set NhsMeshConfig:MailboxRootCA "$(base64 -i <root.pem>)"`. In Azure, importing
 the PFX as a Key Vault certificate exposes a same-named secret holding the base64 PFX with no
-password; the service fetches it at runtime from `KeyVault:VaultUri` using its managed identity
-(`MailboxMTLSPfxCertName`, defaulting to `nhs-mesh-mailbox-certificate`).
+password; the service fetches it at startup from `KeyVault:VaultUri` using its managed identity
+(`nhs-mesh-mailbox-certificate`).
 
 The server certificate's revocation status is checked online. If the NHS CA's revocation endpoint
 cannot be reached from where the job runs, the TLS handshake fails with a certificate chain error
@@ -172,19 +171,26 @@ The deployed Container Apps job receives these values from both GitHub environme
 | secret `NHS_MESH_CONFIG_ROOT_CA`          | `nhs_mesh_root_ca`          | `NhsMeshConfig__MailboxRootCA`         |
 | secret `NHS_MESH_CONFIG_INTERMEDIATE_CA`  | `nhs_mesh_intermediate_ca`  | `NhsMeshConfig__MailboxIntermediateCA` |
 
-| Key Vault                                   | Terraform variable                 | App setting       |
-| ------------------------------------------- | ---------------------------------- | ----------------- |
-| variable `NHS_MESH_CONFIG_SHARED_KEY`       | `nhs_mesh_config_shared_key`       | `...`             |
-| variable `NHS_MESH_CONFIG_MAILBOX_ID`       | `nhs_mesh_config_mailbox_id`       | `...`             |
-| variable `NHS_MESH_CONFIG_MAILBOX_PASSWORD` | `nhs_mesh_config_mailbox_password` | `...`             |
+| Key Vault secret               | App setting                     |
+| ------------------------------ | ------------------------------- |
+| `nhs-mesh-shared-key`          | `NhsMeshConfig:SharedKey`       |
+| `nhs-mesh-mailbox-id`          | `NhsMeshConfig:MailboxId`       |
+| `nhs-mesh-mailbox-password`    | `NhsMeshConfig:MailboxPassword` |
+| `nhs-mesh-mailbox-certificate` | `NhsMeshConfig:MailboxMTLSPfx`  |
 
-The secrets are stored as Container App job secrets and referenced by the container's
+The CA secrets are stored as Container App job secrets and referenced by the container's
 environment. Each CA secret is the NHS-supplied certificate file base64-encoded onto one line
 (`base64 -i <root.pem>` on macOS, `base64 -w0 <root.pem>` on Linux); Terraform rejects a raw PEM.
-The client certificate (`MailboxMTLSPfx`) is not supplied as a Container App secret or environment
-variable: the service fetches it directly from the Notification Service Key Vault at runtime via
-`KeyVault__VaultUri` and its user-assigned managed identity (`AZURE_CLIENT_ID`). Terraform also sets `NhsMeshConfig__AcceptLocalDevCert=false`, overriding
-`appsettings.Development.json`, which the deployed `Development` environment would otherwise inherit.
+
+When `AcceptLocalDevCert` is `false` and `KeyVault:VaultUri` is a valid `https://` URI, the host
+loads the four MESH secrets above from Key Vault via `AddAzureKeyVault` and an allowlisting
+`MeshKeyVaultSecretManager` using its user-assigned managed identity (`AZURE_CLIENT_ID`). Only
+those four secrets are loaded into `IConfiguration` (per-supplier webhook HMAC secrets in the same
+vault are fetched on demand by `WebhookSecretClient`). Because the Key Vault configuration provider
+is added after `Host.CreateApplicationBuilder`, Key Vault values take precedence over `appsettings`,
+user secrets, and environment variables for those four keys. Terraform also sets
+`NhsMeshConfig__AcceptLocalDevCert=false`, overriding `appsettings.Development.json`, which the
+deployed `Development` environment would otherwise inherit.
 
 The PR container validation does not use these values: it starts the local MESH sandbox on the runner
 and runs the image with the `Development` configuration.
@@ -194,8 +200,8 @@ Do not commit secrets to the configuration files. Supply sensitive local values 
 ### Message payloads
 
 The mailbox receives [`pds-record-change-2` events](https://digital.nhs.uk/developer/api-catalogue/multicast-notification-service/pds-change-event)
-published by the NHS Multicast Notification Service (MNS), subscribed to with filters for GP changes
-and NHS number changes. The service does not tell the two apart: a notification only means something
+published by the NHS Multicast Notification Service (MNS), subscribed to with a combined filter for GP
+changes or NHS number changes. The service does not tell the two apart: a notification only means something
 about that person has changed. The NHS number filter is not in the public MNS documentation. The MESH
 workflow identifier they arrive under is **TBA** - it is not yet known. Each body is a FHIR Bundle (`type: history`) wrapping a
 `Parameters` resource that conforms to the R4 Subscriptions Backport `SubscriptionStatus` profile.
@@ -262,10 +268,17 @@ Ctrl+C and termination signals request graceful cancellation through the applica
 
 ## Run the automated tests
 
-From the repository root, run:
+To run unit and integration tests (requires Azurite via `docker compose up -d azurite`), run from the repository root:
 
 ```bash
-dotnet test Apps/NotificationService/NotificationService.slnx
+dotnet test Apps/NotificationService/NotificationService.slnx --filter "Category!=EndToEnd"
+```
+
+To run the service-level end-to-end tests against the local MESH sandbox and Azurite, start both containers first:
+
+```bash
+docker compose up -d --wait azurite mesh_sandbox
+dotnet test Apps/NotificationService/tests/SUI.NotificationService.EndToEndTests/SUI.NotificationService.EndToEndTests.csproj --filter "Category=EndToEnd"
 ```
 
 ## Container image
@@ -292,12 +305,12 @@ The Notification Service runs as an Azure Container Apps scheduled job. The init
 The deployment uses:
 
 - The shared Azure Container Registry and internal-only Container Apps environment from `terraform/core`.
-- A service-owned storage account and `SupplierWebhooks` table.
+- A service-owned storage account with `SupplierWebhooks` and `WebhookReceipts` tables.
 - A user-assigned managed identity for ACR image pulls and Table Storage access.
 - A private Table Storage endpoint and private DNS zone linked to the Container Apps VNet.
 - The existing Log Analytics workspace for container console logs.
 
-The Storage Account's public firewall is deny-by-default, with the Azure trusted-services bypass enabled. The job reaches Table Storage through its private endpoint, while the `SupplierWebhooks` table is provisioned through Azure Resource Manager rather than the public Storage data plane. No registry credentials or Table Storage keys are supplied to the application.
+The Storage Account's public firewall is deny-by-default, with the Azure trusted-services bypass enabled. The job reaches Table Storage through its private endpoint, while the `SupplierWebhooks` and `WebhookReceipts` tables are provisioned through Azure Resource Manager rather than the public Storage data plane. No registry credentials or Table Storage keys are supplied to the application.
 
 ### First deployment to an environment
 

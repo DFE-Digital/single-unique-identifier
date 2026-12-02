@@ -15,7 +15,7 @@ It is intentionally **not** an Architecture Decision Record (ADR). It is a desig
 - record the main options and trade-offs currently being considered
 - provide material that may later inform one or more ADRs
 
-This note should be read alongside [ADR-SUI-0011: Authentication and trust boundaries for SUI APIs](../../Architecture%20decisions/Systems%20landscape/0011-authentication-and-trust-boundaries-for-sui-apis.md), which defines the relevant trust boundaries and baseline machine-to-machine requirements.
+This note should be read alongside [ADR-0013: Authentication and Trust Boundaries for SUI APIs](../../adrs/0013-authentication-and-trust-boundaries-for-sui-apis.md), which defines the relevant trust boundaries and baseline machine-to-machine requirements.
 
 Related note:
 
@@ -369,6 +369,6 @@ This document is intended to support later ADR work. It does not replace ADRs an
 
 As decisions become firmer, the material here is expected to inform:
 
-- the completion of ADR-SUI-0011
+- the completion of ADR-0013
 - future API edge decisions
 - and any later decision records covering issuer choice, onboarding, or environment strategy

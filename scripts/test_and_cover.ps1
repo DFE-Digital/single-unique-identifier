@@ -47,7 +47,8 @@ dotnet test $solutionFileName `
     --no-build `
     --verbosity minimal `
     --collect:"XPlat Code Coverage" `
-    --settings $runSettingsFile
+    --settings $runSettingsFile `
+    --filter "Category!=Smoke&Category!=EndToEnd"
 
 # Generate coverage report
 dotnet tool restore

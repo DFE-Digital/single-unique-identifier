@@ -52,6 +52,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full git history is required so SonarCloud can collect SCM blame information
+          fetch-depth: 0
 
       - name: Create NuGet packages directory
         run: mkdir -p ${{ github.workspace }}/.nuget/packages
@@ -151,7 +154,7 @@ jobs:
       - name: Run tests
         id: run-tests
         if: inputs.skip_tests != true
-        run: dotnet test ./${{ inputs.directory_name }} -c Release --no-build --verbosity normal --settings ${{ inputs.directory_name }}/tests.runsettings --filter "Category!=Smoke"
+        run: dotnet test ./${{ inputs.directory_name }} -c Release --no-build --verbosity normal --settings ${{ inputs.directory_name }}/tests.runsettings --filter "Category!=Smoke&Category!=EndToEnd"
 
       - name: Generate coverage report
         if: inputs.skip_tests != true

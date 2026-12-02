@@ -50,5 +50,9 @@
       Path="tests\SUI.NotificationService.UnitTests\SUI.NotificationService.UnitTests.csproj"
       Type="Classic C#"
     />
+    <Project
+      Path="tests\SUI.NotificationService.EndToEndTests\SUI.NotificationService.EndToEndTests.csproj"
+      Type="Classic C#"
+    />
   </Folder>
 </Solution>
