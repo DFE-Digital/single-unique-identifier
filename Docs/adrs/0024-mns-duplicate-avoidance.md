@@ -14,7 +14,7 @@ Related to: [ADR-0023](./0023-nhs-mns-integration.md)
 
 > **Superseded**
 >
-> Creating per-person MNS subscriptions on each `GetAnIdentifier` match (~50,000 subscriptions) and running an asynchronous batch-delete task to clean up duplicates is no longer part of the architecture. Instead, `scripts/mns_subscribe/subscribe.cs` (`SUI-2140`) provisions **two environment-wide MNS subscriptions** (`eventType='pds-record-change-2' AND changed_gp=True` and `eventType='pds-record-change-2' AND changed_nhsnumber=True`) once per environment, checking existing subscriptions idempotently before creation.
+> Creating per-person MNS subscriptions on each `GetAnIdentifier` match (~50,000 subscriptions) and running an asynchronous batch-delete task to clean up duplicates is no longer part of the architecture. Instead, `scripts/mns_subscribe/subscribe.cs` (`SUI-2140`) provisions **a single environment-wide MNS subscription** (`eventType='pds-record-change-2' AND subjectage<18 AND (changed_gp=True OR changed_nhsnumber=True)`) once per environment, checking existing subscriptions idempotently before creation.
 >
 > The privacy directive recorded in this ADR — **not to persist NHS numbers in SUI storage** — remains in force (for example, `WebhookReceipts` in `NotificationService` stores only message/event and supplier identifiers).
 

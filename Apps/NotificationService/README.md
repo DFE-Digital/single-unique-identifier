@@ -12,7 +12,7 @@ The supplier webhook register repository, Key Vault secret client and HMAC-SHA25
 
 The intended acknowledgement boundary is successful webhook delivery to suppliers. When several messages in an execution carry the same NHS number, the duplicates are acknowledged during processing and one non-duplicate message is kept; see [duplicate message handling](../../Docs/Design/NotificationService/DuplicateHandling.md). The non-duplicate message remains unacknowledged pending successful webhook delivery, so it remains available for retrieval on subsequent executions.
 
-MESH is the [accepted Alpha transport](../../Docs/adrs/0023-nhs-mns-integration.md) for two MNS `pds-record-change-2` subscriptions (`changed_gp=True` and `changed_nhsnumber=True`) covering all persons under 18.
+MESH is the [accepted Alpha transport](../../Docs/adrs/0023-nhs-mns-integration.md) for a single MNS `pds-record-change-2` subscription (`subjectage<18 AND (changed_gp=True OR changed_nhsnumber=True)`) covering all persons under 18.
 
 The [supplier lifecycle webhook contract v1](../../Docs/Design/Notifications-Webhooks/SupplierLifecycle/V1/Index.md) remains Draft pending technical and information-governance reviews and agreement of the acknowledgement timeout. The delivery component currently uses a three-second HTTP timeout; this does not make the proposed contract timeout an agreed SLA.
 
@@ -200,8 +200,8 @@ Do not commit secrets to the configuration files. Supply sensitive local values 
 ### Message payloads
 
 The mailbox receives [`pds-record-change-2` events](https://digital.nhs.uk/developer/api-catalogue/multicast-notification-service/pds-change-event)
-published by the NHS Multicast Notification Service (MNS), subscribed to with filters for GP changes
-and NHS number changes. The service does not tell the two apart: a notification only means something
+published by the NHS Multicast Notification Service (MNS), subscribed to with a combined filter for GP
+changes or NHS number changes. The service does not tell the two apart: a notification only means something
 about that person has changed. The NHS number filter is not in the public MNS documentation. The MESH
 workflow identifier they arrive under is **TBA** - it is not yet known. Each body is a FHIR Bundle (`type: history`) wrapping a
 `Parameters` resource that conforms to the R4 Subscriptions Backport `SubscriptionStatus` profile.
