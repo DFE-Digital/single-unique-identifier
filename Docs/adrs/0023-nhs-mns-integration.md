@@ -10,7 +10,7 @@ Category: System/GetAnIdentifier / NHS Integration
 
 Accepted
 
-> **Implementation note:** Receiving NHS MNS notifications over MESH is implemented in `Apps/NotificationService` (`SUI.NotificationService.Mesh`) and `terraform/notification-service`. Note that rather than subscribing individual people on the `GetAnIdentifier` request path, SUI now provisions two environment-wide MNS `pds-record-change-2` subscriptions (`changed_gp=True` and `changed_nhsnumber=True`) once per environment via `scripts/mns_subscribe/subscribe.cs`.
+> **Implementation note:** Receiving NHS MNS notifications over MESH is implemented in `Apps/NotificationService` (`SUI.NotificationService.Mesh`) and `terraform/notification-service`. Note that rather than subscribing individual people on the `GetAnIdentifier` request path, SUI now provisions a single environment-wide MNS `pds-record-change-2` subscription (`subjectage<18 AND (changed_gp=True OR changed_nhsnumber=True)`) once per environment via `scripts/mns_subscribe/subscribe.cs`.
 
 ## Decision
 
