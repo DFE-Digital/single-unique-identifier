@@ -60,7 +60,7 @@ internal static class MeshCertificateLoader
         using var chain = new X509Chain();
         chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
         chain.ChainPolicy.CustomTrustStore.Add(root);
-        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        chain.ChainPolicy.RevocationMode = X509RevocationMode.Online;
 
         return chain.Build(intermediate)
             && chain.ChainElements.Count == 2
