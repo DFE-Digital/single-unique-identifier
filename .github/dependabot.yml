@@ -178,3 +178,25 @@ updates:
       semver-major-days: 30
       semver-minor-days: 7
       semver-patch-days: 3
+
+  - package-ecosystem: docker
+    directory: "/Apps/NotificationService"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "06:00"
+    commit-message:
+      prefix: "[docker]-"
+    cooldown:
+      default-days: 3
+
+  - package-ecosystem: docker-compose
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "06:00"
+    commit-message:
+      prefix: "[docker-compose]-"
+    cooldown:
+      default-days: 3
