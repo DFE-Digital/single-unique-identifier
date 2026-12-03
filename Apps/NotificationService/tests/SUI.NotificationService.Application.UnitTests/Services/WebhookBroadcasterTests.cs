@@ -14,6 +14,7 @@ public class WebhookBroadcasterTests
     private readonly ISupplierWebhookRepository _supplierRepoMock;
     private readonly ISupplierWebhookDeliveryService _deliveryMock;
     private readonly IWebhookReceiptRepository _receiptRepoMock;
+    private readonly IWebhookDeliveryAttemptRepository _attemptRepoMock;
     private readonly TimeProvider _timeMock;
     private readonly ILogger<WebhookBroadcaster> _loggerMock;
     private readonly WebhookBroadcaster _sut;
@@ -23,6 +24,7 @@ public class WebhookBroadcasterTests
         _supplierRepoMock = Substitute.For<ISupplierWebhookRepository>();
         _deliveryMock = Substitute.For<ISupplierWebhookDeliveryService>();
         _receiptRepoMock = Substitute.For<IWebhookReceiptRepository>();
+        _attemptRepoMock = Substitute.For<IWebhookDeliveryAttemptRepository>();
         _timeMock = Substitute.For<TimeProvider>();
         _loggerMock = Substitute.For<ILogger<WebhookBroadcaster>>();
 
@@ -33,6 +35,7 @@ public class WebhookBroadcasterTests
             _supplierRepoMock,
             _deliveryMock,
             _receiptRepoMock,
+            _attemptRepoMock,
             _timeMock,
             _loggerMock
         );
@@ -65,13 +68,20 @@ public class WebhookBroadcasterTests
         _receiptRepoMock
             .ExistsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(false);
+        _attemptRepoMock
+            .GetAttemptCountAsync(
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(0);
         _deliveryMock
             .DeliverAsync(Arg.Any<WebhookDeliveryRequest>(), Arg.Any<CancellationToken>())
             .Returns(
                 new WebhookDeliveryResult(
                     DeliveryOutcome.Success,
                     true,
-                    200,
+                    202,
                     false,
                     false,
                     TimeSpan.Zero
@@ -96,16 +106,21 @@ public class WebhookBroadcasterTests
         Assert.Equal("sup-1", endpointResult.SupplierId);
         Assert.Equal(DeliveryOutcome.Success, endpointResult.Outcome);
 
-        // Assert Mocks: Verify HTTP call was made and receipt was saved
+        // Assert Mocks: Verify HTTP call was made with AttemptNumber 1, receipt was saved, and no failure attempt was recorded
         await _deliveryMock
             .Received(1)
             .DeliverAsync(
-                Arg.Is<WebhookDeliveryRequest>(r => r.EndpointUrl == "https://url"),
+                Arg.Is<WebhookDeliveryRequest>(r =>
+                    r.EndpointUrl == "https://url" && r.AttemptNumber == 1
+                ),
                 Arg.Any<CancellationToken>()
             );
         await _receiptRepoMock
             .Received(1)
             .AddAsync(Arg.Any<WebhookDeliveryReceipt>(), Arg.Any<CancellationToken>());
+        await _attemptRepoMock
+            .DidNotReceiveWithAnyArgs()
+            .IncrementAttemptCountAsync(default!, default!, default, default);
     }
 
     [Fact]
@@ -135,9 +150,15 @@ public class WebhookBroadcasterTests
         Assert.Equal("sup-1", endpointResult.SupplierId);
         Assert.Equal(DeliveryOutcome.SkippedPreviouslyAcknowledged, endpointResult.Outcome);
 
-        // Assert Mocks: Verify no HTTP call was made and no new receipt was saved
+        // Assert Mocks: Verify no HTTP call, no receipt write, and no attempt store calls were made
         await _deliveryMock.DidNotReceiveWithAnyArgs().DeliverAsync(default!, default);
         await _receiptRepoMock.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+        await _attemptRepoMock
+            .DidNotReceiveWithAnyArgs()
+            .GetAttemptCountAsync(default!, default!, default);
+        await _attemptRepoMock
+            .DidNotReceiveWithAnyArgs()
+            .IncrementAttemptCountAsync(default!, default!, default, default);
     }
 
     [Fact]
@@ -177,10 +198,18 @@ public class WebhookBroadcasterTests
         Assert.Equal("sup-1", endpointResult.SupplierId);
         Assert.Equal(DeliveryOutcome.RetryableFailure, endpointResult.Outcome);
 
-        // Assert Mocks: Verify HTTP call was attempted, but no receipt was saved
+        // Assert Mocks: Verify HTTP call was attempted, attempt count incremented, and no receipt was saved
         await _deliveryMock
             .Received(1)
             .DeliverAsync(Arg.Any<WebhookDeliveryRequest>(), Arg.Any<CancellationToken>());
+        await _attemptRepoMock
+            .Received(1)
+            .IncrementAttemptCountAsync(
+                notification.EventId.ToString(),
+                "sup-1",
+                Arg.Any<DateTimeOffset>(),
+                Arg.Any<CancellationToken>()
+            );
         await _receiptRepoMock.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
     }
 
@@ -221,11 +250,106 @@ public class WebhookBroadcasterTests
         Assert.Equal("sup-1", endpointResult.SupplierId);
         Assert.Equal(DeliveryOutcome.PermanentFailure, endpointResult.Outcome);
 
-        // Assert Mocks: Verify HTTP call was attempted, but no receipt was saved
+        // Assert Mocks: Verify HTTP call was attempted, attempt count incremented, and no receipt was saved
         await _deliveryMock
             .Received(1)
             .DeliverAsync(Arg.Any<WebhookDeliveryRequest>(), Arg.Any<CancellationToken>());
+        await _attemptRepoMock
+            .Received(1)
+            .IncrementAttemptCountAsync(
+                notification.EventId.ToString(),
+                "sup-1",
+                Arg.Any<DateTimeOffset>(),
+                Arg.Any<CancellationToken>()
+            );
         await _receiptRepoMock.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task BroadcastBatchAsync_IncrementsAttemptNumber_AcrossConsecutiveFailedDeliveries()
+    {
+        // Arrange
+        var eventId = Guid.NewGuid();
+        var notification = CreateNotification(eventId);
+        var supplier = new SupplierWebhook("sup-1", "https://url", true, "1", "secret", "key-1");
+        var recordedAttempts = 0;
+
+        _supplierRepoMock.GetAllEnabledAsync(Arg.Any<CancellationToken>()).Returns([supplier]);
+        _receiptRepoMock
+            .ExistsAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        // Simulate stateful attempt store
+        _attemptRepoMock
+            .GetAttemptCountAsync(eventId.ToString(), "sup-1", Arg.Any<CancellationToken>())
+            .Returns(_ => recordedAttempts);
+        _attemptRepoMock
+            .IncrementAttemptCountAsync(
+                eventId.ToString(),
+                "sup-1",
+                Arg.Any<DateTimeOffset>(),
+                Arg.Any<CancellationToken>()
+            )
+            .Returns(_ => ++recordedAttempts);
+
+        // First two deliveries fail, third succeeds
+        _deliveryMock
+            .DeliverAsync(Arg.Any<WebhookDeliveryRequest>(), Arg.Any<CancellationToken>())
+            .Returns(
+                new WebhookDeliveryResult(
+                    DeliveryOutcome.RetryableFailure,
+                    true,
+                    503,
+                    false,
+                    false,
+                    TimeSpan.Zero
+                ),
+                new WebhookDeliveryResult(
+                    DeliveryOutcome.RetryableFailure,
+                    true,
+                    503,
+                    false,
+                    false,
+                    TimeSpan.Zero
+                ),
+                new WebhookDeliveryResult(
+                    DeliveryOutcome.Success,
+                    true,
+                    202,
+                    false,
+                    false,
+                    TimeSpan.Zero
+                )
+            );
+
+        // Act
+        await _sut.BroadcastBatchAsync([notification], CancellationToken.None);
+        await _sut.BroadcastBatchAsync([notification], CancellationToken.None);
+        await _sut.BroadcastBatchAsync([notification], CancellationToken.None);
+
+        // Assert
+        var requests = _deliveryMock
+            .ReceivedCalls()
+            .Select(c => (WebhookDeliveryRequest)c.GetArguments()[0]!)
+            .ToList();
+
+        Assert.Equal(3, requests.Count);
+        Assert.Equal(1, requests[0].AttemptNumber);
+        Assert.Equal(2, requests[1].AttemptNumber);
+        Assert.Equal(3, requests[2].AttemptNumber);
+
+        // Only the two failed deliveries should increment the stored count
+        await _attemptRepoMock
+            .Received(2)
+            .IncrementAttemptCountAsync(
+                eventId.ToString(),
+                "sup-1",
+                Arg.Any<DateTimeOffset>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _receiptRepoMock
+            .Received(1)
+            .AddAsync(Arg.Any<WebhookDeliveryReceipt>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -246,7 +370,7 @@ public class WebhookBroadcasterTests
                 new WebhookDeliveryResult(
                     DeliveryOutcome.Success,
                     true,
-                    200,
+                    202,
                     false,
                     false,
                     TimeSpan.Zero
@@ -282,7 +406,7 @@ public class WebhookBroadcasterTests
                 new WebhookDeliveryResult(
                     DeliveryOutcome.Success,
                     true,
-                    200,
+                    202,
                     false,
                     false,
                     TimeSpan.Zero
@@ -335,6 +459,11 @@ public class WebhookBroadcasterTests
             .ExistsAsync(Arg.Any<string>(), "sup-retried", Arg.Any<CancellationToken>())
             .Returns(false);
 
+        // Retried supplier had 2 prior failures, so this should be attempt 3
+        _attemptRepoMock
+            .GetAttemptCountAsync(Arg.Any<string>(), "sup-retried", Arg.Any<CancellationToken>())
+            .Returns(2);
+
         // Retried one succeeds
         _deliveryMock
             .DeliverAsync(
@@ -345,7 +474,7 @@ public class WebhookBroadcasterTests
                 new WebhookDeliveryResult(
                     DeliveryOutcome.Success,
                     true,
-                    200,
+                    202,
                     false,
                     false,
                     TimeSpan.Zero
@@ -384,11 +513,13 @@ public class WebhookBroadcasterTests
                 Arg.Any<CancellationToken>()
             );
 
-        // Assert Mocks: Retried Supplier WAS called
+        // Assert Mocks: Retried Supplier WAS called with AttemptNumber 3
         await _deliveryMock
             .Received(1)
             .DeliverAsync(
-                Arg.Is<WebhookDeliveryRequest>(r => r.EndpointUrl == "https://url2"),
+                Arg.Is<WebhookDeliveryRequest>(r =>
+                    r.EndpointUrl == "https://url2" && r.AttemptNumber == 3
+                ),
                 Arg.Any<CancellationToken>()
             );
 
@@ -456,7 +587,7 @@ public class WebhookBroadcasterTests
                 new WebhookDeliveryResult(
                     DeliveryOutcome.Success,
                     true,
-                    200,
+                    202,
                     false,
                     false,
                     TimeSpan.Zero
@@ -484,7 +615,7 @@ public class WebhookBroadcasterTests
             e => e.SupplierId == "sup-success" && e.Outcome == DeliveryOutcome.Success
         );
 
-        // Assert Mocks: Asserts that delivery continued to the second supplier despite the first one failing
+        // Assert Mocks: Delivery continued to the second supplier despite the first one failing
         await _deliveryMock
             .Received(1)
             .DeliverAsync(
@@ -495,6 +626,24 @@ public class WebhookBroadcasterTests
             .Received(1)
             .DeliverAsync(
                 Arg.Is<WebhookDeliveryRequest>(r => r.EndpointUrl == "https://url2"),
+                Arg.Any<CancellationToken>()
+            );
+
+        // Assert Mocks: Attempt count incremented ONLY for the failed supplier
+        await _attemptRepoMock
+            .Received(1)
+            .IncrementAttemptCountAsync(
+                notification.EventId.ToString(),
+                "sup-failed",
+                Arg.Any<DateTimeOffset>(),
+                Arg.Any<CancellationToken>()
+            );
+        await _attemptRepoMock
+            .DidNotReceive()
+            .IncrementAttemptCountAsync(
+                Arg.Any<string>(),
+                "sup-success",
+                Arg.Any<DateTimeOffset>(),
                 Arg.Any<CancellationToken>()
             );
 
@@ -561,7 +710,7 @@ public class WebhookBroadcasterTests
                 new WebhookDeliveryResult(
                     DeliveryOutcome.Success,
                     true,
-                    200,
+                    202,
                     false,
                     false,
                     TimeSpan.Zero
@@ -602,6 +751,11 @@ public class WebhookBroadcasterTests
                 Arg.Is<WebhookDeliveryRequest>(r => r.EndpointUrl == "https://url2"),
                 Arg.Any<CancellationToken>()
             );
+
+        // Assert Mocks: Secret retrieval failure happened before HTTP dispatch, so attempt count was NOT incremented
+        await _attemptRepoMock
+            .DidNotReceiveWithAnyArgs()
+            .IncrementAttemptCountAsync(default!, default!, default, default);
 
         // Assert Mocks: Receipt was ONLY saved for the successful one
         await _receiptRepoMock

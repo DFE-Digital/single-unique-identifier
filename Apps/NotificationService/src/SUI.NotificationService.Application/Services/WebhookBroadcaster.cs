@@ -11,6 +11,7 @@ internal sealed class WebhookBroadcaster(
     ISupplierWebhookRepository supplierRepository,
     ISupplierWebhookDeliveryService deliveryService,
     IWebhookReceiptRepository receiptRepository,
+    IWebhookDeliveryAttemptRepository attemptRepository,
     TimeProvider timeProvider,
     ILogger<WebhookBroadcaster> logger
 ) : IWebhookBroadcaster
@@ -114,6 +115,14 @@ internal sealed class WebhookBroadcaster(
             return DeliveryOutcome.SkippedPreviouslyAcknowledged;
         }
 
+        // Resolve one-based attempt number from prior failed attempts
+        var previousAttempts = await attemptRepository.GetAttemptCountAsync(
+            sourceEventId,
+            supplier.SupplierId,
+            cancellationToken
+        );
+        var attemptNumber = previousAttempts + 1;
+
         // Prepare Delivery
         var stableDeliveryId = GenerateDeterministicGuid(sourceEventId, supplier.SupplierId);
         var request = new WebhookDeliveryRequest(
@@ -126,7 +135,7 @@ internal sealed class WebhookBroadcaster(
             SecretKeyVaultReference: supplier.SecretKeyVaultReference,
             CorrelationId: Guid.NewGuid(),
             KeyId: supplier.KeyId,
-            AttemptNumber: 1 // Default
+            AttemptNumber: attemptNumber
         );
 
         // Attempt Delivery
@@ -154,6 +163,7 @@ internal sealed class WebhookBroadcaster(
             supplier,
             sourceEventId,
             stableDeliveryId,
+            attemptNumber,
             cancellationToken
         );
 
@@ -165,6 +175,7 @@ internal sealed class WebhookBroadcaster(
         SupplierWebhook supplier,
         string sourceEventId,
         Guid stableDeliveryId,
+        int attemptNumber,
         CancellationToken cancellationToken
     )
     {
@@ -183,15 +194,29 @@ internal sealed class WebhookBroadcaster(
                 break;
 
             case DeliveryOutcome.RetryableFailure:
+                await attemptRepository.IncrementAttemptCountAsync(
+                    sourceEventId,
+                    supplier.SupplierId,
+                    timeProvider.GetUtcNow(),
+                    cancellationToken
+                );
                 logger.LogWarning(
-                    "Delivery to Supplier {SupplierId} failed with a retryable error.",
+                    "Delivery attempt {AttemptNumber} to Supplier {SupplierId} failed with a retryable error.",
+                    attemptNumber,
                     supplier.SupplierId
                 );
                 break;
 
             case DeliveryOutcome.PermanentFailure:
+                await attemptRepository.IncrementAttemptCountAsync(
+                    sourceEventId,
+                    supplier.SupplierId,
+                    timeProvider.GetUtcNow(),
+                    cancellationToken
+                );
                 logger.LogError(
-                    "Delivery to Supplier {SupplierId} failed with a permanent error ({StatusCode}).",
+                    "Delivery attempt {AttemptNumber} to Supplier {SupplierId} failed with a permanent error ({StatusCode}).",
+                    attemptNumber,
                     supplier.SupplierId,
                     result.HttpStatusCode
                 );
