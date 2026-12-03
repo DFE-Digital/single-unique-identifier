@@ -20,7 +20,7 @@ services:
       - "18888:18888"
       - "4317:18889"
   grafana-otel-lgtm:
-    image: grafana/otel-lgtm:0.41.2@sha256:46ca028e294bd728e8e930a28e887f640a8f2a9533cc283f79bcc6ab73d2ffd8
+    image: grafana/otel-lgtm:0.41.2@sha256:79dbbe04d810bfe93fd0310610a1643ba4ed420e7432143a810e71e9cba2541e
     container_name: sui-grafana
     profiles:
       - grafana
