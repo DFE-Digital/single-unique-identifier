@@ -9,7 +9,7 @@
     "start": "npm run prebuild:css && eleventy --serve"
   },
   "devDependencies": {
-    "@11ty/eleventy": "^3.0.0",
+    "@11ty/eleventy": "^3.1.8",
     "@x-govuk/govuk-eleventy-plugin": "^9.0.2"
   }
 }
