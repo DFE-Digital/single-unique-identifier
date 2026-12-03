@@ -206,6 +206,39 @@ public sealed class ServiceCollectionExtensionsTests
         );
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ShouldThrow_WhenWebhookDeliveryAttemptsTableNameIsMissingOrEmpty(string? tableName)
+    {
+        var tableServiceClient = Substitute.For<TableServiceClient>();
+        tableServiceClient.GetTableClient(Arg.Any<string>()).Returns(Substitute.For<TableClient>());
+
+        using var serviceProvider = BuildServiceProvider(
+            new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:TableStorage"] = "UseDevelopmentStorage=true",
+                ["TableStorage:WebhookDeliveryAttemptsTableName"] = tableName,
+            },
+            services =>
+            {
+                services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
+                services.Replace(ServiceDescriptor.Singleton(tableServiceClient));
+            }
+        );
+
+        var exception = Assert.Throws<InvalidOperationException>(() =>
+            serviceProvider.GetRequiredService<IWebhookDeliveryAttemptRepository>()
+        );
+
+        Assert.Contains(
+            "TableStorage:WebhookDeliveryAttemptsTableName",
+            exception.Message,
+            StringComparison.Ordinal
+        );
+    }
+
     [Fact]
     public void ShouldUseConfiguredTableNames_WhenTableNamesAreSpecified()
     {
@@ -218,6 +251,7 @@ public sealed class ServiceCollectionExtensionsTests
                 ["ConnectionStrings:TableStorage"] = "UseDevelopmentStorage=true",
                 ["TableStorage:SupplierWebhooksTableName"] = "E2ESuppliersTest",
                 ["TableStorage:WebhookReceiptsTableName"] = "E2EReceiptsTest",
+                ["TableStorage:WebhookDeliveryAttemptsTableName"] = "E2EAttemptsTest",
             },
             services =>
             {
@@ -228,9 +262,11 @@ public sealed class ServiceCollectionExtensionsTests
 
         _ = serviceProvider.GetRequiredService<ISupplierWebhookRepository>();
         _ = serviceProvider.GetRequiredService<IWebhookReceiptRepository>();
+        _ = serviceProvider.GetRequiredService<IWebhookDeliveryAttemptRepository>();
 
         tableServiceClient.Received(1).GetTableClient("E2ESuppliersTest");
         tableServiceClient.Received(1).GetTableClient("E2EReceiptsTest");
+        tableServiceClient.Received(1).GetTableClient("E2EAttemptsTest");
     }
 
     private static ServiceProvider BuildServiceProvider(
