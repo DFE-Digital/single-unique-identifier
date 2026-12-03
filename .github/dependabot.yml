@@ -14,7 +14,7 @@ updates:
       semver-patch-days: 3
 
   - package-ecosystem: github-actions
-    directory: /
+    directory: "/"
     schedule:
       interval: "weekly"
       day: "tuesday"
@@ -52,8 +52,23 @@ updates:
     cooldown:
       default-days: 3
 
+  - package-ecosystem: dotnet-sdk
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "06:00"
+    commit-message:
+      prefix: "[dotnet-sdk]-"
+    cooldown:
+      semver-major-days: 30
+      semver-minor-days: 7
+      semver-patch-days: 3
+
   - package-ecosystem: nuget
-    directory: "/Apps/GetAnIdentifier"
+    directories:
+      - "/Apps/GetAnIdentifier/src/*"
+      - "/Apps/GetAnIdentifier/tests/*"
     schedule:
       interval: "weekly"
       day: "tuesday"
@@ -68,7 +83,97 @@ updates:
       - dependency-name: "FluentAssertions"
         update-types:
           - "version-update:semver-major" # Do not allow FluentAssertions to be upgraded past v7, v8+ requires a commercial licence, whereas v7 is free-to-use commercially.
-      - dependency-name: "Azure.Storage.Queues" # Stay on 12.24.0 of Azure.Storage.Queues until Azurite is updated to support the new API version
+    cooldown:
+      semver-major-days: 30
+      semver-minor-days: 7
+      semver-patch-days: 3
+
+  - package-ecosystem: nuget
+    directories:
+      - "/Apps/AuthEmulator/src/*"
+      - "/Apps/AuthEmulator/tests/*"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "06:00"
+    commit-message:
+      prefix: "[nuget][AuthEmulator]-"
+    groups:
+      AuthEmulator-package-updates:
+        patterns:
+          - "*"
+    ignore:
+      - dependency-name: "FluentAssertions"
+        update-types:
+          - "version-update:semver-major" # Do not allow FluentAssertions to be upgraded past v7; v8+ requires a commercial licence.
+    cooldown:
+      semver-major-days: 30
+      semver-minor-days: 7
+      semver-patch-days: 3
+
+  - package-ecosystem: nuget
+    directories:
+      - "/Apps/NotificationService/src/*"
+      - "/Apps/NotificationService/tests/*"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "06:00"
+    commit-message:
+      prefix: "[nuget][NotificationService]-"
+    groups:
+      NotificationService-package-updates:
+        patterns:
+          - "*"
+    ignore:
+      - dependency-name: "FluentAssertions"
+        update-types:
+          - "version-update:semver-major" # Do not allow FluentAssertions to be upgraded past v7; v8+ requires a commercial licence.
+    cooldown:
+      semver-major-days: 30
+      semver-minor-days: 7
+      semver-patch-days: 3
+
+  - package-ecosystem: nuget
+    directories:
+      - "/Apps/UIHarness/src/*"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "06:00"
+    commit-message:
+      prefix: "[nuget][UIHarness]-"
+    groups:
+      UIHarness-package-updates:
+        patterns:
+          - "*"
+    ignore:
+      - dependency-name: "FluentAssertions"
+        update-types:
+          - "version-update:semver-major" # Do not allow FluentAssertions to be upgraded past v7; v8+ requires a commercial licence.
+    cooldown:
+      semver-major-days: 30
+      semver-minor-days: 7
+      semver-patch-days: 3
+
+  - package-ecosystem: nuget
+    directories:
+      - "/Libs/src/*"
+      - "/Libs/tests/*"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "06:00"
+    commit-message:
+      prefix: "[nuget][Libs]-"
+    groups:
+      Libs-package-updates:
+        patterns:
+          - "*"
+    ignore:
+      - dependency-name: "FluentAssertions"
+        update-types:
+          - "version-update:semver-major" # Do not allow FluentAssertions to be upgraded past v7; v8+ requires a commercial licence.
     cooldown:
       semver-major-days: 30
       semver-minor-days: 7
