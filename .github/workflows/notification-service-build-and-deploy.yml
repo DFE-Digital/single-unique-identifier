@@ -412,8 +412,8 @@ jobs:
       terraform_output_names: >-
         ${{
           inputs.notification_service_job_enabled
-          && '["notification_service_job_name", "resource_group_name", "log_analytics_workspace_id"]'
-          || '["resource_group_name", "log_analytics_workspace_id"]'
+          && '["notification_service_job_name", "resource_group_name", "log_analytics_workspace_name"]'
+          || '["resource_group_name", "log_analytics_workspace_name"]'
         }}
 
   smoke-test:
@@ -474,13 +474,21 @@ jobs:
 
       - name: Verify application logs
         env:
-          WORKSPACE_ID: ${{ fromJSON(needs.terraform.outputs.terraform_outputs).log_analytics_workspace_id }}
+          RESOURCE_GROUP_NAME: ${{ fromJSON(needs.terraform.outputs.terraform_outputs).resource_group_name }}
+          WORKSPACE_NAME: ${{ fromJSON(needs.terraform.outputs.terraform_outputs).log_analytics_workspace_name }}
           JOB_NAME: ${{ fromJSON(needs.terraform.outputs.terraform_outputs).notification_service_job_name }}
           EXECUTION_NAME: ${{ steps.execution.outputs.name }}
         run: |
-          test -n "$WORKSPACE_ID"
+          test -n "$RESOURCE_GROUP_NAME"
+          test -n "$WORKSPACE_NAME"
           test -n "$JOB_NAME"
           test -n "$EXECUTION_NAME"
+          WORKSPACE_ID=$(az monitor log-analytics workspace show \
+            --resource-group "$RESOURCE_GROUP_NAME" \
+            --workspace-name "$WORKSPACE_NAME" \
+            --query customerId \
+            --output tsv)
+          test -n "$WORKSPACE_ID"
           query="ContainerAppConsoleLogs_CL | where ContainerAppJobName_s == '$JOB_NAME' | where ContainerGroupName_s startswith '$EXECUTION_NAME' | where Log_s has 'Notification Service execution started' or Log_s has 'Notification Service execution completed' | summarize messages = make_set(Log_s)"
           for _ in {1..18}; do
             body=$(jq -cn --arg query "$query" '{query: $query}')
