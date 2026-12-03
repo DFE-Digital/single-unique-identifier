@@ -50,12 +50,6 @@ var limitOption = new Option<int?>("--limit")
     Description = "Maximum number of messages to acknowledge (omit to drain all).",
 };
 
-var synchronousOption = new Option<bool>("--synchronous", "--sync")
-{
-    Description =
-        "Acknowledge messages sequentially one at a time instead of in parallel (ignores --concurrency).",
-};
-
 var rootCommand = new RootCommand(
     "Drain messages from an NHS MESH INT (or local sandbox) mailbox by acknowledging them directly."
 )
@@ -64,7 +58,6 @@ var rootCommand = new RootCommand(
     sandboxOption,
     concurrencyOption,
     limitOption,
-    synchronousOption,
 };
 
 rootCommand.SetAction(
@@ -74,9 +67,8 @@ rootCommand.SetAction(
         var useSandbox = parseResult.GetValue(sandboxOption);
         var concurrency = parseResult.GetValue(concurrencyOption);
         var limit = parseResult.GetValue(limitOption);
-        var synchronous = parseResult.GetValue(synchronousOption);
 
-        if (concurrency < MinConcurrency || concurrency > MaxConcurrency)
+        if (concurrency is < MinConcurrency or > MaxConcurrency)
         {
             Console.Error.WriteLine(
                 $"--concurrency must be between {MinConcurrency} and {MaxConcurrency}."
@@ -90,14 +82,7 @@ rootCommand.SetAction(
             return 1;
         }
 
-        return await RunDrainAsync(
-            dryRun,
-            useSandbox,
-            concurrency,
-            limit,
-            synchronous,
-            cancellationToken
-        );
+        return await RunDrainAsync(dryRun, useSandbox, concurrency, limit, cancellationToken);
     }
 );
 
@@ -108,7 +93,6 @@ static async Task<int> RunDrainAsync(
     bool useSandbox,
     int concurrency,
     int? limit,
-    bool synchronous,
     CancellationToken cancellationToken
 )
 {
@@ -195,7 +179,7 @@ static async Task<int> RunDrainAsync(
     Console.WriteLine($"Found {messageIds.Count} message(s) in inbox.");
 
     var toAcknowledge =
-        limit is { } max && max < messageIds.Count ? messageIds.Take(max).ToList() : messageIds;
+        limit is { } max && max < messageIds.Count ? [.. messageIds.Take(max)] : messageIds;
 
     if (messageIds.Count == 0 || dryRun)
     {
@@ -229,55 +213,45 @@ static async Task<int> RunDrainAsync(
     var failed = 0;
     var stopwatch = Stopwatch.StartNew();
 
-    var modeDescription = synchronous ? "synchronous" : $"parallel, concurrency={concurrency}";
-    Console.WriteLine($"Acknowledging {toAcknowledge.Count} message(s) ({modeDescription})...");
-
-    async Task AcknowledgeOneAsync(string messageId, CancellationToken ct)
-    {
-        try
-        {
-            await meshClient.AcknowledgeMessageAsync(messageId, ct);
-            var done = Interlocked.Increment(ref acknowledged);
-            if (done % ProgressInterval == 0)
-            {
-                var currentFailed = Volatile.Read(ref failed);
-                Console.WriteLine(
-                    $"  Progress: {done}/{toAcknowledge.Count} acknowledged ({currentFailed} failed, {stopwatch.Elapsed:mm\\:ss})"
-                );
-            }
-        }
-        catch (Exception ex)
-            when (ex is HttpRequestException or TimeoutException
-                || (ex is TaskCanceledException && !ct.IsCancellationRequested)
-            )
-        {
-            Interlocked.Increment(ref failed);
-            Console.Error.WriteLine($"  Failed to acknowledge {messageId}: {ex.GetType().Name}");
-        }
-    }
+    Console.WriteLine(
+        $"Acknowledging {toAcknowledge.Count} message(s) (concurrency={concurrency})..."
+    );
 
     try
     {
-        if (synchronous)
-        {
-            foreach (var messageId in toAcknowledge)
+        await Parallel.ForEachAsync(
+            toAcknowledge,
+            new ParallelOptions
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                await AcknowledgeOneAsync(messageId, cancellationToken);
-            }
-        }
-        else
-        {
-            await Parallel.ForEachAsync(
-                toAcknowledge,
-                new ParallelOptions
+                MaxDegreeOfParallelism = concurrency,
+                CancellationToken = cancellationToken,
+            },
+            async (messageId, ct) =>
+            {
+                try
                 {
-                    MaxDegreeOfParallelism = concurrency,
-                    CancellationToken = cancellationToken,
-                },
-                (messageId, ct) => new ValueTask(AcknowledgeOneAsync(messageId, ct))
-            );
-        }
+                    await meshClient.AcknowledgeMessageAsync(messageId, ct);
+                    var done = Interlocked.Increment(ref acknowledged);
+                    if (done % ProgressInterval == 0)
+                    {
+                        var currentFailed = Volatile.Read(ref failed);
+                        Console.WriteLine(
+                            $"  Progress: {done}/{toAcknowledge.Count} acknowledged ({currentFailed} failed, {stopwatch.Elapsed:mm\\:ss})"
+                        );
+                    }
+                }
+                catch (Exception ex)
+                    when (ex is HttpRequestException or TimeoutException
+                        || (ex is TaskCanceledException && !ct.IsCancellationRequested)
+                    )
+                {
+                    Interlocked.Increment(ref failed);
+                    Console.Error.WriteLine(
+                        $"  Failed to acknowledge {messageId}: {ex.GetType().Name}"
+                    );
+                }
+            }
+        );
     }
     catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
     {

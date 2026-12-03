@@ -37,9 +37,10 @@ export NhsMeshConfig__AcceptLocalDevCert="false"
 dotnet run scripts/mesh_drain/drain.cs -- --dry-run
 
 # 2. Drain the mailbox (prompts for mailbox ID confirmation)
+dotnet run scripts/mesh_drain/drain.cs
 
 # Or drain sequentially one message at a time (if NHS rate-limits parallel requests)
-dotnet run scripts/mesh_drain/drain.cs -- --synchronous
+dotnet run scripts/mesh_drain/drain.cs -- --concurrency 1
 
 # Or drain only a fixed number of messages (e.g. 50)
 dotnet run scripts/mesh_drain/drain.cs -- --limit 50
