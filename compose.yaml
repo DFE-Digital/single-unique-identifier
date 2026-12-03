@@ -10,7 +10,7 @@ services:
       - azurite-data:/data
     command: azurite --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0
   aspire-dashboard:
-    image: mcr.microsoft.com/dotnet/aspire-dashboard:13
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:13@sha256:d71f709233fdd53092a9a562ca6fb74264aec7c16c9aff03da94091f18ea2394
     container_name: sui-aspire-dashboard
     profiles:
       - aspire
@@ -20,7 +20,7 @@ services:
       - "18888:18888"
       - "4317:18889"
   grafana-otel-lgtm:
-    image: grafana/otel-lgtm:0.41.2
+    image: grafana/otel-lgtm:0.41.2@sha256:46ca028e294bd728e8e930a28e887f640a8f2a9533cc283f79bcc6ab73d2ffd8
     container_name: sui-grafana
     profiles:
       - grafana
