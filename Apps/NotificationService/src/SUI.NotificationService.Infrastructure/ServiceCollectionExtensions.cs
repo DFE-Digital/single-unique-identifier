@@ -77,16 +77,56 @@ public static class ServiceCollectionExtensions
         });
 
         // Register the Repositories, passing in the ServiceClient so they can request their own table names
-        services.AddSingleton<ISupplierWebhookRepository>(provider => new SupplierWebhookRepository(
-            provider.GetRequiredService<TableServiceClient>().GetTableClient("SupplierWebhooks"),
-            provider.GetRequiredService<ILogger<SupplierWebhookRepository>>()
-        ));
+        services.AddSingleton<ISupplierWebhookRepository>(provider =>
+        {
+            var tableName = GetRequiredTableName(
+                configuration,
+                "TableStorage:SupplierWebhooksTableName"
+            );
 
-        services.AddSingleton<IWebhookReceiptRepository>(provider => new WebhookReceiptRepository(
-            provider.GetRequiredService<TableServiceClient>().GetTableClient("WebhookReceipts"),
-            provider.GetRequiredService<ILogger<WebhookReceiptRepository>>()
-        ));
+            return new SupplierWebhookRepository(
+                provider.GetRequiredService<TableServiceClient>().GetTableClient(tableName),
+                provider.GetRequiredService<ILogger<SupplierWebhookRepository>>()
+            );
+        });
+
+        services.AddSingleton<IWebhookReceiptRepository>(provider =>
+        {
+            var tableName = GetRequiredTableName(
+                configuration,
+                "TableStorage:WebhookReceiptsTableName"
+            );
+
+            return new WebhookReceiptRepository(
+                provider.GetRequiredService<TableServiceClient>().GetTableClient(tableName),
+                provider.GetRequiredService<ILogger<WebhookReceiptRepository>>()
+            );
+        });
+
+        services.AddSingleton<IWebhookDeliveryAttemptRepository>(provider =>
+        {
+            var tableName = GetRequiredTableName(
+                configuration,
+                "TableStorage:WebhookDeliveryAttemptsTableName"
+            );
+
+            return new WebhookDeliveryAttemptRepository(
+                provider.GetRequiredService<TableServiceClient>().GetTableClient(tableName),
+                provider.GetRequiredService<ILogger<WebhookDeliveryAttemptRepository>>()
+            );
+        });
 
         return services;
+    }
+
+    private static string GetRequiredTableName(IConfiguration configuration, string key)
+    {
+        var configured = configuration[key];
+        if (string.IsNullOrWhiteSpace(configured))
+        {
+            throw new InvalidOperationException($"{key} must be configured.");
+        }
+
+        return configured.Trim();
     }
 }

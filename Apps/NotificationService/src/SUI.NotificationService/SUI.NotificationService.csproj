@@ -27,5 +27,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="SUI.NotificationService.UnitTests" />
+    <InternalsVisibleTo Include="SUI.NotificationService.EndToEndTests" />
   </ItemGroup>
 </Project>

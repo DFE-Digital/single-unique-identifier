@@ -3,7 +3,7 @@
 #:package System.CommandLine@2.0.15
 #:property PublishAot=false
 
-// Creates, lists and removes the NHS Multicast Notification Service (MNS) subscriptions that deliver
+// Creates, lists and removes the NHS Multicast Notification Service (MNS) subscription that delivers
 // pds-record-change-2 events to our MESH mailbox. See README.md in this folder (the runbook).
 //
 // Usage (run with --help for details):
@@ -26,16 +26,13 @@ using System.Text.Json.Nodes;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
-// The subscriptions to create: (short name used in the reason, MNS criteria).
-// String values in criteria must be single-quoted; filters are joined with uppercase AND.
-(string Name, string Criteria)[] subscriptions =
-[
-    ("GP change", "eventType='pds-record-change-2' AND changed_gp=True"),
-    ("NHS number change", "eventType='pds-record-change-2' AND changed_nhsnumber=True"),
-];
-
-// TODO: We only want events for under-18s. MNS will add an age filter later. When it is available, add it to every criteria above (all
-// environments) and replace the existing subscriptions (see "Under-18 filter" in README.md).
+// The subscription to create. String values in criteria must be single-quoted; filters are joined
+// with uppercase AND / OR. A single combined filter ensures that if both GP and NHS number change
+// on a person, MNS delivers one notification rather than two.
+const string subscriptionReason =
+    "SUI NotificationService - PDS record change (under 18, GP or NHS number change)";
+const string subscriptionCriteria =
+    "eventType='pds-record-change-2' AND subjectage<18 AND (changed_gp=True OR changed_nhsnumber=True)";
 
 // Keep quotes and '+' readable in the JSON rather than \u-escaped (e.g. ').
 var jsonOptions = new JsonSerializerOptions
@@ -71,12 +68,12 @@ var workflowIdOption = new Option<string>("--workflow-id")
 var dryRunOption = new Option<bool>("--dry-run")
 {
     Description =
-        "Check existing subscriptions and show which would be created or skipped, without creating anything (needs credentials, except sandbox)",
+        "Check existing subscriptions and show whether the subscription would be created or skipped, without creating anything (needs credentials, except sandbox)",
 };
 
 var createCommand = new Command(
     "create",
-    "Create the MNS pds-record-change-2 subscriptions for a MESH mailbox, skipping any that already exist"
+    "Create the MNS pds-record-change-2 subscription for a MESH mailbox, skipping it if it already exists"
 )
 {
     envOption,
@@ -148,10 +145,10 @@ var rootCommand = new RootCommand(
 return await rootCommand.Parse(args).InvokeAsync();
 
 // ---------------------------------------------------------------------------
-// 2. create: build and send the FHIR Subscription requests
+// 2. create: build and send the FHIR Subscription request
 // ---------------------------------------------------------------------------
 
-// Creates the subscriptions that do not already exist. Returns the process exit code (0 = success).
+// Creates the subscription if it does not already exist. Returns the process exit code (0 = success).
 async Task<int> CreateAsync(
     string environment,
     string mailbox,
@@ -168,26 +165,20 @@ async Task<int> CreateAsync(
     // a specific value; MESH messages arrive tagged with it.
     var meshEndpoint = $"mesh://{mailbox}?workflow_id={workflowId}";
 
-    var requests = subscriptions
-        .Select(s => new
+    var requestBody = new JsonObject
+    {
+        ["resourceType"] = "Subscription",
+        ["status"] = "requested",
+        ["reason"] = subscriptionReason,
+        ["criteria"] = subscriptionCriteria,
+        ["channel"] = new JsonObject
         {
-            s.Criteria,
-            Body = new JsonObject
-            {
-                ["resourceType"] = "Subscription",
-                ["status"] = "requested",
-                ["reason"] = $"SUI NotificationService - PDS record change ({s.Name})",
-                ["criteria"] = s.Criteria,
-                ["channel"] = new JsonObject
-                {
-                    ["type"] = "message",
-                    ["endpoint"] = meshEndpoint,
-                    // NotificationService parses FHIR Bundles, so ask for FHIR JSON.
-                    ["payload"] = "application/fhir+json",
-                },
-            },
-        })
-        .ToList();
+            ["type"] = "message",
+            ["endpoint"] = meshEndpoint,
+            // NotificationService parses FHIR Bundles, so ask for FHIR JSON.
+            ["payload"] = "application/fhir+json",
+        },
+    };
 
     using var http = CreateHttpClient();
 
@@ -202,8 +193,8 @@ async Task<int> CreateAsync(
         return 1;
     }
 
-    // Skip any subscription that already exists, so the script is safe to re-run after a
-    // partial failure. Duplicates could mean duplicate MESH messages.
+    // Skip if the subscription already exists, so the script is safe to re-run.
+    // Duplicates could mean duplicate MESH messages.
     var existing = await GetSubscriptionsAsync(
         http,
         subscriptionsUrl,
@@ -215,114 +206,105 @@ async Task<int> CreateAsync(
         return 1;
     }
 
-    // Set when a skipped subscription is not active, so the run does not report success while
-    // no events are being delivered for that criteria.
-    var skippedInactive = false;
-
-    // Stop at the first failure so we know exactly what was created.
-    foreach (var request in requests)
+    var match = existing.FirstOrDefault(s => IsSameSubscription(s, subscriptionCriteria, mailbox));
+    if (match is not null)
     {
-        var match = existing.FirstOrDefault(s => IsSameSubscription(s, request.Criteria, mailbox));
-        if (match is not null)
-        {
-            var matchStatus = match["status"]?.ToString();
-            var matchEndpoint = (match["channel"] as JsonObject)?["endpoint"]?.ToString();
+        var matchStatus = match["status"]?.ToString();
+        var matchEndpoint = (match["channel"] as JsonObject)?["endpoint"]?.ToString();
 
-            Console.WriteLine(
-                $"{(dryRun ? "WOULD SKIP" : "SKIPPED")} (already exists): {request.Criteria}"
+        Console.WriteLine(
+            $"{(dryRun ? "WOULD SKIP" : "SKIPPED")} (already exists): {subscriptionCriteria}"
+        );
+        Console.WriteLine($"  Subscription ID: {match["id"]}  {matchStatus}");
+        Console.WriteLine($"  Endpoint:        {matchEndpoint}");
+        if (!string.Equals(matchEndpoint, meshEndpoint, StringComparison.OrdinalIgnoreCase))
+        {
+            Console.Error.WriteLine(
+                $"  WARNING: the existing endpoint differs from the requested {meshEndpoint}. "
+                    + "Existing subscriptions keep their workflow ID; to change it, delete this subscription and re-run."
             );
-            Console.WriteLine($"  Subscription ID: {match["id"]}  {matchStatus}");
-            Console.WriteLine($"  Endpoint:        {matchEndpoint}");
-            if (!string.Equals(matchEndpoint, meshEndpoint, StringComparison.OrdinalIgnoreCase))
-            {
-                Console.Error.WriteLine(
-                    $"  WARNING: the existing endpoint differs from the requested {meshEndpoint}. "
-                        + "Existing subscriptions keep their workflow ID; to change it, delete this subscription and re-run."
-                );
-            }
-            if (matchStatus != "active")
-            {
-                Console.Error.WriteLine(
-                    $"  WARNING: this subscription is '{matchStatus}', not 'active', so it may not be delivering events. "
-                        + "Run 'list' for details."
-                );
-                skippedInactive = true;
-            }
-            continue;
+        }
+
+        // Fail if the skipped subscription is not active, so the run does not report success while
+        // no events are being delivered for that criteria.
+        var skippedInactive = matchStatus != "active";
+        if (skippedInactive)
+        {
+            Console.Error.WriteLine(
+                $"  WARNING: this subscription is '{matchStatus}', not 'active', so it may not be delivering events. "
+                    + "Run 'list' for details."
+            );
         }
 
         if (dryRun)
         {
-            Console.WriteLine($"WOULD CREATE: {request.Criteria}");
-            Console.WriteLine($"  POST {subscriptionsUrl}");
-            Console.WriteLine(request.Body.ToJsonString(indentedJsonOptions));
-            continue;
+            Console.WriteLine("[dry run] Nothing was created.");
         }
 
-        var correlationId = Guid.NewGuid().ToString();
-        using var message = new HttpRequestMessage(HttpMethod.Post, subscriptionsUrl)
-        {
-            Content = new StringContent(
-                request.Body.ToJsonString(jsonOptions),
-                System.Text.Encoding.UTF8,
-                "application/fhir+json"
-            ),
-        };
-
-        HttpResponseMessage response;
-        try
-        {
-            response = await SendAsync(
-                http,
-                message,
-                accessToken,
-                correlationId,
-                cancellationToken
-            );
-        }
-        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
-        {
-            // No response (timeout, dropped connection or Ctrl+C), but the request may still have
-            // reached MNS, so we cannot say whether the subscription was created.
-            Console.Error.WriteLine($"OUTCOME UNKNOWN: {request.Criteria}");
-            Console.Error.WriteLine($"  Correlation ID: {correlationId}");
-            Console.Error.WriteLine($"  Error:          {ex.GetType().Name}: {ex.Message}");
-            Console.Error.WriteLine(
-                "  The subscription may have been created. Run 'list' to check; re-running 'create' skips any that exist."
-            );
-            return 1;
-        }
-
-        using (response)
-        {
-            var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
-
-            // MNS documents 201 Created, but accept any 2xx: treating an unexpected success as a
-            // failure could lead someone to re-run the script and create a duplicate subscription.
-            if (!response.IsSuccessStatusCode)
-            {
-                Console.Error.WriteLine($"FAILED:  {request.Criteria}");
-                WriteFailure(response, correlationId, responseBody);
-                return 1;
-            }
-
-            Console.WriteLine($"CREATED ({(int)response.StatusCode}): {request.Criteria}");
-            Console.WriteLine($"  Subscription ID: {TryGetId(responseBody) ?? "(not returned)"}");
-            Console.WriteLine($"  Correlation ID:  {correlationId}");
-            if ((int)response.StatusCode != 201)
-            {
-                // Not the documented status, so show the full response for the ticket.
-                Console.WriteLine($"  Response:        {responseBody}");
-            }
-        }
+        return skippedInactive ? 1 : 0;
     }
 
     if (dryRun)
     {
+        Console.WriteLine($"WOULD CREATE: {subscriptionCriteria}");
+        Console.WriteLine($"  POST {subscriptionsUrl}");
+        Console.WriteLine(requestBody.ToJsonString(indentedJsonOptions));
         Console.WriteLine("[dry run] Nothing was created.");
+        return 0;
     }
 
-    return skippedInactive ? 1 : 0;
+    var correlationId = Guid.NewGuid().ToString();
+    using var message = new HttpRequestMessage(HttpMethod.Post, subscriptionsUrl)
+    {
+        Content = new StringContent(
+            requestBody.ToJsonString(jsonOptions),
+            System.Text.Encoding.UTF8,
+            "application/fhir+json"
+        ),
+    };
+
+    HttpResponseMessage response;
+    try
+    {
+        response = await SendAsync(http, message, accessToken, correlationId, cancellationToken);
+    }
+    catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+    {
+        // No response (timeout, dropped connection or Ctrl+C), but the request may still have
+        // reached MNS, so we cannot say whether the subscription was created.
+        Console.Error.WriteLine($"OUTCOME UNKNOWN: {subscriptionCriteria}");
+        Console.Error.WriteLine($"  Correlation ID: {correlationId}");
+        Console.Error.WriteLine($"  Error:          {ex.GetType().Name}: {ex.Message}");
+        Console.Error.WriteLine(
+            "  The subscription may have been created. Run 'list' to check; re-running 'create' skips it if it exists."
+        );
+        return 1;
+    }
+
+    using (response)
+    {
+        var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+
+        // MNS documents 201 Created, but accept any 2xx: treating an unexpected success as a
+        // failure could lead someone to re-run the script and create a duplicate subscription.
+        if (!response.IsSuccessStatusCode)
+        {
+            Console.Error.WriteLine($"FAILED:  {subscriptionCriteria}");
+            WriteFailure(response, correlationId, responseBody);
+            return 1;
+        }
+
+        Console.WriteLine($"CREATED ({(int)response.StatusCode}): {subscriptionCriteria}");
+        Console.WriteLine($"  Subscription ID: {TryGetId(responseBody) ?? "(not returned)"}");
+        Console.WriteLine($"  Correlation ID:  {correlationId}");
+        if ((int)response.StatusCode != 201)
+        {
+            // Not the documented status, so show the full response for the ticket.
+            Console.WriteLine($"  Response:        {responseBody}");
+        }
+    }
+
+    return 0;
 }
 
 // ---------------------------------------------------------------------------
