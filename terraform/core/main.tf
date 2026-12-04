@@ -72,6 +72,13 @@ locals {
     var.environment_id,
     var.region_short,
   )
+  auxiliary_app_service_integration_subnet_name = "snet-auxiliary-app-service-integration"
+  auxiliary_app_service_integration_nsg_name = format(
+    "%s%snsg-%s-auxappint01",
+    var.subscription_prefix,
+    var.environment_id,
+    var.region_short,
+  )
   container_registry_private_endpoint_name = format(
     "%s%spe-%s-acr01",
     var.subscription_prefix,
@@ -260,6 +267,46 @@ resource "azapi_resource" "private_endpoints_subnet" {
   }
 }
 
+# Delegated subnet for regional VNet integration of apps on the auxiliary App Service plan
+# (e.g. UI Test Harness). A Microsoft.Web/serverFarms subnet can only be integrated with
+# a single App Service plan, so the auxiliary plan requires its own delegated subnet.
+resource "azurerm_network_security_group" "auxiliary_app_service_integration" {
+  count = var.use_auxiliary_asp ? 1 : 0
+
+  name                = local.auxiliary_app_service_integration_nsg_name
+  location            = module.resource_group.location
+  resource_group_name = module.resource_group.name
+
+  tags = local.base_tags
+}
+
+resource "azapi_resource" "auxiliary_app_service_integration_subnet" {
+  count = var.use_auxiliary_asp ? 1 : 0
+
+  type      = "Microsoft.Network/virtualNetworks/subnets@2022-07-01"
+  name      = local.auxiliary_app_service_integration_subnet_name
+  parent_id = azurerm_virtual_network.function_app_integration.id
+
+  body = {
+    properties = {
+      addressPrefix = "10.250.0.128/27"
+      delegations = [
+        {
+          name = "app-service-delegation"
+          properties = {
+            serviceName = "Microsoft.Web/serverFarms"
+          }
+        },
+      ]
+      networkSecurityGroup = {
+        id = azurerm_network_security_group.auxiliary_app_service_integration[0].id
+      }
+    }
+  }
+
+  depends_on = [azapi_resource.private_endpoints_subnet]
+}
+
 resource "azurerm_private_dns_zone" "shared" {
   for_each = local.private_dns_zones
 
@@ -426,7 +473,10 @@ resource "azurerm_container_app_environment" "shared" {
 
   tags = local.base_tags
 
-  # Both subnets modify the same VNet. Completing them first prevents Azure
-  # from rejecting the private endpoint subnet with AnotherOperationInProgress.
-  depends_on = [azapi_resource.private_endpoints_subnet]
+  # All subnets modify the same VNet. Completing them first prevents Azure
+  # from rejecting concurrent subnet operations with AnotherOperationInProgress.
+  depends_on = [
+    azapi_resource.private_endpoints_subnet,
+    azapi_resource.auxiliary_app_service_integration_subnet,
+  ]
 }

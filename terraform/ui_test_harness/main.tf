@@ -24,6 +24,7 @@ module "app" {
   auth_settings_access_token_url = var.auth_settings_access_token_url
   AuthClientIdsJsonMap           = var.AuthClientIdsJsonMap
   AuthClientSecretsJsonMap       = var.AuthClientSecretsJsonMap
+  ci_runner_ip                   = var.ci_runner_ip
 }
 
 # Moving top-level resources down into the conditional 'app' sub-module to prevent destroy/recreate during refactoring.

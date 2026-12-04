@@ -19,8 +19,6 @@ locals {
   )
 }
 
-# Accepted for callers that have not yet enabled private endpoints (e.g. ui_test_harness).
-# trivy:ignore:AZU-0013
 resource "azurerm_key_vault" "this" {
   name                          = var.name
   location                      = var.location

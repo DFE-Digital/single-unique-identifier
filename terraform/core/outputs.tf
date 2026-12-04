@@ -84,6 +84,11 @@ output "auxiliary_app_service_plan_id" {
   description = "ID of the auxiliary App Service plan, if created."
 }
 
+output "auxiliary_app_service_integration_subnet_id" {
+  value       = one(azapi_resource.auxiliary_app_service_integration_subnet[*].id)
+  description = "ID of the delegated subnet used for regional VNet integration of apps on the auxiliary App Service plan, if created."
+}
+
 output "private_dns_zone_ids" {
   value       = { for k, zone in azurerm_private_dns_zone.shared : k => zone.id }
   description = "Map of shared Private DNS Zone keys to their resource IDs."

@@ -111,3 +111,9 @@ variable "use_ui_test_harness" {
   type        = bool
   default     = false
 }
+
+variable "ci_runner_ip" {
+  description = "Optional IPv4 address of the CI/CD runner temporarily whitelisted during Terraform data-plane operations."
+  type        = string
+  default     = null
+}
