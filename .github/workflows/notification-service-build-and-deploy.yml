@@ -61,7 +61,7 @@ on:
       - main
 
 concurrency:
-  group: notification-service-${{ github.event_name == 'workflow_dispatch' && inputs.environment || github.ref }}
+  group: notification-service-${{ github.event_name == 'pull_request' && github.ref || (github.event_name == 'workflow_dispatch' && inputs.environment || 'd01') }}
   cancel-in-progress: false
 
 permissions:
@@ -238,6 +238,13 @@ jobs:
       - build-and-test
       - end-to-end-test
       - resolve-image
+    concurrency:
+      # Share the Core Terraform concurrency group for the target environment so ACR
+      # firewall changes cannot race with `terraform/core` managing the registry's
+      # network configuration.
+      group: terraform-terraform/core-${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'd01' }}
+      cancel-in-progress: false
+      queue: max
     timeout-minutes: 20
     runs-on: ubuntu-latest
     environment: ${{ github.event_name == 'workflow_dispatch' && inputs.environment || 'd01' }}
