@@ -55,9 +55,55 @@ runs:
 
         cleanup_failed=false
 
+        # Checks whether an Azure resource exists.
+        # Returns:
+        #   0 - resource exists
+        #   1 - resource confirmed not found (ResourceNotFound / ResourceGroupNotFound / VaultNotFound)
+        #   2 - transient API error, auth failure, or unexpected error after retries
+        check_resource_exists() {
+          local label="$1"
+          shift
+          local max_attempts=3
+          local attempt=1
+          local delay=5
+          local err_output
+          local exit_code
+
+          while [ $attempt -le $max_attempts ]; do
+            if err_output=$("$@" --output none 2>&1); then
+              return 0
+            else
+              exit_code=$?
+            fi
+
+            if [ "$exit_code" -eq 3 ] || [[ "$err_output" =~ ResourceNotFound|ResourceGroupNotFound|VaultNotFound ]]; then
+              return 1
+            fi
+
+            echo "Failed to check $label (attempt $attempt/$max_attempts, exit $exit_code): $err_output"
+            if [ $attempt -lt $max_attempts ]; then
+              sleep $delay
+              delay=$((delay * 2))
+            fi
+            attempt=$((attempt + 1))
+          done
+
+          echo "::error::Could not determine whether $label exists after $max_attempts attempts."
+          return 2
+        }
+
         for kv in "${key_vaults[@]}"; do
-          if ! az keyvault show --resource-group "$RESOURCE_GROUP" --name "$kv" --output none 2>/dev/null; then
-            echo "Key Vault $kv does not exist; skipping cleanup."
+          if check_resource_exists "Key Vault $kv" az keyvault show --resource-group "$RESOURCE_GROUP" --name "$kv"; then
+            exists_status=0
+          else
+            exists_status=$?
+          fi
+
+          if [ "$exists_status" -eq 1 ]; then
+            echo "Key Vault $kv confirmed not found; skipping cleanup."
+            continue
+          elif [ "$exists_status" -ne 0 ]; then
+            cleanup_failed=true
             continue
           fi
 
@@ -67,26 +113,50 @@ runs:
             cleanup_failed=true
           fi
 
-          existing_ips=$(az keyvault network-rule list --resource-group "$RESOURCE_GROUP" --name "$kv" --query "ipRules[].value" -o tsv || true)
-          for ip in $existing_ips; do
-            if ! retry_command az keyvault network-rule remove --resource-group "$RESOURCE_GROUP" --name "$kv" --ip-address "$ip" >/dev/null; then
-              echo "::error::Failed to remove IP rule $ip from Key Vault $kv."
-              cleanup_failed=true
-            fi
-          done
+          if existing_ips=$(az keyvault network-rule list --resource-group "$RESOURCE_GROUP" --name "$kv" --query "ipRules[].value" -o tsv); then
+            for ip in $existing_ips; do
+              if ! retry_command az keyvault network-rule remove --resource-group "$RESOURCE_GROUP" --name "$kv" --ip-address "$ip" >/dev/null; then
+                echo "::error::Failed to remove IP rule $ip from Key Vault $kv."
+                cleanup_failed=true
+              fi
+            done
+          else
+            echo "::error::Failed to list IP rules on Key Vault $kv."
+            cleanup_failed=true
+          fi
 
+          kv_verified=true
           pna=$(az keyvault show --resource-group "$RESOURCE_GROUP" --name "$kv" --query "properties.publicNetworkAccess" -o tsv || true)
           if [ "$pna" != "Disabled" ]; then
-            echo "::error::Could not verify that publicNetworkAccess is Disabled on Key Vault $kv (found: $pna)."
+            echo "::error::Could not verify that publicNetworkAccess is Disabled on Key Vault $kv (found: ${pna:-unknown})."
             cleanup_failed=true
-          else
-            echo "✅ Key Vault $kv locked down (publicNetworkAccess=Disabled)."
+            kv_verified=false
+          fi
+
+          remaining_ips=$(az keyvault network-rule list --resource-group "$RESOURCE_GROUP" --name "$kv" --query 'length(ipRules || `[]`)' -o tsv || echo "unknown")
+          if [ "$remaining_ips" != "0" ]; then
+            echo "::error::Temporary IP rules still remain on Key Vault $kv ($remaining_ips)."
+            cleanup_failed=true
+            kv_verified=false
+          fi
+
+          if [ "$kv_verified" = true ]; then
+            echo "✅ Key Vault $kv locked down (publicNetworkAccess=Disabled, 0 IP rules)."
           fi
         done
 
         for sa in "${storage_accounts[@]}"; do
-          if ! az storage account show --resource-group "$RESOURCE_GROUP" --name "$sa" --output none 2>/dev/null; then
-            echo "Storage Account $sa does not exist; skipping cleanup."
+          if check_resource_exists "Storage Account $sa" az storage account show --resource-group "$RESOURCE_GROUP" --name "$sa"; then
+            exists_status=0
+          else
+            exists_status=$?
+          fi
+
+          if [ "$exists_status" -eq 1 ]; then
+            echo "Storage Account $sa confirmed not found; skipping cleanup."
+            continue
+          elif [ "$exists_status" -ne 0 ]; then
+            cleanup_failed=true
             continue
           fi
 
@@ -96,20 +166,35 @@ runs:
             cleanup_failed=true
           fi
 
-          existing_ips=$(az storage account network-rule list --resource-group "$RESOURCE_GROUP" --account-name "$sa" --query "ipRules[].ipAddressOrRange" -o tsv || true)
-          for ip in $existing_ips; do
-            if ! retry_command az storage account network-rule remove --resource-group "$RESOURCE_GROUP" --account-name "$sa" --ip-address "$ip" >/dev/null; then
-              echo "::error::Failed to remove IP rule $ip from Storage Account $sa."
-              cleanup_failed=true
-            fi
-          done
+          if existing_ips=$(az storage account network-rule list --resource-group "$RESOURCE_GROUP" --account-name "$sa" --query "ipRules[].ipAddressOrRange" -o tsv); then
+            for ip in $existing_ips; do
+              if ! retry_command az storage account network-rule remove --resource-group "$RESOURCE_GROUP" --account-name "$sa" --ip-address "$ip" >/dev/null; then
+                echo "::error::Failed to remove IP rule $ip from Storage Account $sa."
+                cleanup_failed=true
+              fi
+            done
+          else
+            echo "::error::Failed to list IP rules on Storage Account $sa."
+            cleanup_failed=true
+          fi
 
+          sa_verified=true
           pna=$(az storage account show --resource-group "$RESOURCE_GROUP" --name "$sa" --query "publicNetworkAccess" -o tsv || true)
           if [ "$pna" != "Disabled" ]; then
-            echo "::error::Could not verify that publicNetworkAccess is Disabled on Storage Account $sa (found: $pna)."
+            echo "::error::Could not verify that publicNetworkAccess is Disabled on Storage Account $sa (found: ${pna:-unknown})."
             cleanup_failed=true
-          else
-            echo "✅ Storage Account $sa locked down (publicNetworkAccess=Disabled)."
+            sa_verified=false
+          fi
+
+          remaining_ips=$(az storage account network-rule list --resource-group "$RESOURCE_GROUP" --account-name "$sa" --query 'length(ipRules || `[]`)' -o tsv || echo "unknown")
+          if [ "$remaining_ips" != "0" ]; then
+            echo "::error::Temporary IP rules still remain on Storage Account $sa ($remaining_ips)."
+            cleanup_failed=true
+            sa_verified=false
+          fi
+
+          if [ "$sa_verified" = true ]; then
+            echo "✅ Storage Account $sa locked down (publicNetworkAccess=Disabled, 0 IP rules)."
           fi
         done
 
