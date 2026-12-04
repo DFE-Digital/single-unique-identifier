@@ -28,6 +28,8 @@ locals {
     "service.namespace=${var.product}",
     "cloud.region=${var.location}",
   ])
+
+  auth_client_credentials = jsondecode(nonsensitive(coalesce(var.ui_test_harness_auth_client_credentials, "{}")))
 }
 
 data "azurerm_client_config" "current" {}
@@ -106,6 +108,21 @@ resource "azurerm_key_vault_secret" "ui_harness_password" {
   ]
 }
 
+resource "azurerm_key_vault_secret" "ui_harness_auth_client_credentials" {
+  for_each = local.auth_client_credentials
+
+  name         = "UI-TEST-HARNESS-AUTH-CLIENT-${replace(each.key, "/[^0-9A-Za-z-]/", "-")}"
+  value        = sensitive(each.value)
+  key_vault_id = module.key_vault.id
+  content_type = "text/plain"
+  tags         = local.secret_tags
+
+  depends_on = [
+    module.rbac_assignments_terraform_operator,
+    azurerm_key_vault_access_policy.terraform_operator
+  ]
+}
+
 # 3. Web App
 module "web_app" {
   source = "../../modules/linux_web_app"
@@ -137,20 +154,9 @@ module "web_app" {
       UI_TEST_HARNESS_PASSWORD = "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${azurerm_key_vault_secret.ui_harness_password.name}/)"
     },
     var.ui_harness_app_settings,
-
-    # AuthClientCredentials:
     {
-      # Provided for debugging and ease of updating, because these value can be retrieved from the app settings in the Azure Portal:
-      AuthClientIdsJsonMap     = sensitive(var.AuthClientIdsJsonMap),
-      AuthClientSecretsJsonMap = sensitive(var.AuthClientSecretsJsonMap),
-    },
-    {
-      for clientId, newClientId in jsondecode(nonsensitive(coalesce(var.AuthClientIdsJsonMap, "{}"))) :
-      "AuthClientCredentials__${clientId}__NewClientId" => sensitive(newClientId)
-    },
-    {
-      for clientId, newClientSecret in jsondecode(nonsensitive(coalesce(var.AuthClientSecretsJsonMap, "{}"))) :
-      "AuthClientCredentials__${clientId}__NewClientSecret" => sensitive(newClientSecret)
+      for client_id, secret in azurerm_key_vault_secret.ui_harness_auth_client_credentials :
+      "AuthClientCredentials__${client_id}" => "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${secret.name}/)"
     },
   )
   tags = var.tags
