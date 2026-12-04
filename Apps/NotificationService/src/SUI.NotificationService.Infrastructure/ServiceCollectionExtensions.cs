@@ -103,6 +103,19 @@ public static class ServiceCollectionExtensions
             );
         });
 
+        services.AddSingleton<IWebhookDeliveryAttemptRepository>(provider =>
+        {
+            var tableName = GetRequiredTableName(
+                configuration,
+                "TableStorage:WebhookDeliveryAttemptsTableName"
+            );
+
+            return new WebhookDeliveryAttemptRepository(
+                provider.GetRequiredService<TableServiceClient>().GetTableClient(tableName),
+                provider.GetRequiredService<ILogger<WebhookDeliveryAttemptRepository>>()
+            );
+        });
+
         return services;
     }
 

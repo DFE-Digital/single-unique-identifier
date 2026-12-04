@@ -231,6 +231,13 @@ resource "azapi_resource" "webhook_receipts" {
   body      = {}
 }
 
+resource "azapi_resource" "webhook_delivery_attempts" {
+  type      = "Microsoft.Storage/storageAccounts/tableServices/tables@2023-05-01"
+  name      = "WebhookDeliveryAttempts"
+  parent_id = "${azurerm_storage_account.notification_service.id}/tableServices/default"
+  body      = {}
+}
+
 resource "azurerm_private_dns_zone" "storage_table" {
   name                = "privatelink.table.core.windows.net"
   resource_group_name = data.terraform_remote_state.core.outputs.resource_group_name
@@ -278,6 +285,7 @@ resource "azurerm_storage_account_network_rules" "notification_service" {
   depends_on = [
     azapi_resource.supplier_webhooks,
     azapi_resource.webhook_receipts,
+    azapi_resource.webhook_delivery_attempts,
     azurerm_private_endpoint.storage_table,
   ]
 }
@@ -394,6 +402,11 @@ resource "azurerm_container_app_job" "notification_service" {
       env {
         name  = "TableStorage__WebhookReceiptsTableName"
         value = azapi_resource.webhook_receipts.name
+      }
+
+      env {
+        name  = "TableStorage__WebhookDeliveryAttemptsTableName"
+        value = azapi_resource.webhook_delivery_attempts.name
       }
 
       env {
