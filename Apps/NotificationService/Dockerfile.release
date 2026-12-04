@@ -1,6 +1,6 @@
 # Build context must be the extracted, tested SUI.NotificationService publish output.
 # Pin the Linux amd64 manifest digest returned by Microsoft Container Registry.
-FROM mcr.microsoft.com/dotnet/runtime:10.0@sha256:d8f92f5f384147888849cf5cf88a296127721f87bba0182391422c02f8d759b4
+FROM mcr.microsoft.com/dotnet/runtime:11.0@sha256:a1e026747b5ad17a2fad8b22437a25aa52ad804a0343a151a17570b0c0eb659e
 
 WORKDIR /app
 COPY . .
