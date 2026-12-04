@@ -56,7 +56,7 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-      day: "tuesday"
+      day: "thursday"
       time: "06:00"
     commit-message:
       prefix: "[dotnet-sdk]-"
@@ -71,7 +71,7 @@ updates:
       - "/Apps/GetAnIdentifier/tests/*"
     schedule:
       interval: "weekly"
-      day: "tuesday"
+      day: "wednesday"
       time: "06:00"
     commit-message:
       prefix: "[nuget][GetAnIdentifier]-"
@@ -82,7 +82,7 @@ updates:
     ignore:
       - dependency-name: "FluentAssertions"
         update-types:
-          - "version-update:semver-major" # Do not allow FluentAssertions to be upgraded past v7, v8+ requires a commercial licence, whereas v7 is free-to-use commercially.
+          - "version-update:semver-major" # Do not allow FluentAssertions to be upgraded past v7; v8+ requires a commercial licence.
     cooldown:
       semver-major-days: 30
       semver-minor-days: 7
@@ -94,7 +94,7 @@ updates:
       - "/Apps/AuthEmulator/tests/*"
     schedule:
       interval: "weekly"
-      day: "tuesday"
+      day: "wednesday"
       time: "06:00"
     commit-message:
       prefix: "[nuget][AuthEmulator]-"
@@ -117,7 +117,7 @@ updates:
       - "/Apps/NotificationService/tests/*"
     schedule:
       interval: "weekly"
-      day: "tuesday"
+      day: "wednesday"
       time: "06:00"
     commit-message:
       prefix: "[nuget][NotificationService]-"
@@ -139,7 +139,7 @@ updates:
       - "/Apps/UIHarness/src/*"
     schedule:
       interval: "weekly"
-      day: "tuesday"
+      day: "wednesday"
       time: "06:00"
     commit-message:
       prefix: "[nuget][UIHarness]-"
@@ -162,7 +162,7 @@ updates:
       - "/Libs/tests/*"
     schedule:
       interval: "weekly"
-      day: "tuesday"
+      day: "wednesday"
       time: "06:00"
     commit-message:
       prefix: "[nuget][Libs]-"
