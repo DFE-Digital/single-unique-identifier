@@ -26,8 +26,10 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
 
     private readonly string _suppliersTableName;
     private readonly string _receiptsTableName;
+    private readonly string _attemptsTableName;
     private readonly TableClient _suppliersTableClient;
     private readonly TableClient _receiptsTableClient;
+    private readonly TableClient _attemptsTableClient;
     private readonly string _testNhsNumber = GenerateValidTestNhsNumber();
     private readonly string _supplierId = $"e2e-supplier-{Guid.NewGuid():N}";
     private readonly string _secretKeyVaultRef = $"e2e-secret-{Guid.NewGuid():N}";
@@ -44,16 +46,19 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
         var runSuffix = Guid.NewGuid().ToString("N")[..12];
         _suppliersTableName = $"E2ESuppliers{runSuffix}";
         _receiptsTableName = $"E2EReceipts{runSuffix}";
+        _attemptsTableName = $"E2EAttempts{runSuffix}";
 
         var tableServiceClient = new TableServiceClient(AzuriteConnectionString);
         _suppliersTableClient = tableServiceClient.GetTableClient(_suppliersTableName);
         _receiptsTableClient = tableServiceClient.GetTableClient(_receiptsTableName);
+        _attemptsTableClient = tableServiceClient.GetTableClient(_attemptsTableName);
     }
 
     public async Task InitializeAsync()
     {
         await _suppliersTableClient.CreateIfNotExistsAsync();
         await _receiptsTableClient.CreateIfNotExistsAsync();
+        await _attemptsTableClient.CreateIfNotExistsAsync();
 
         _webhookStub = await HttpsWebhookStubServer.StartAsync();
 
@@ -89,6 +94,7 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
         {
             await TryDeleteTableAsync(_suppliersTableClient);
             await TryDeleteTableAsync(_receiptsTableClient);
+            await TryDeleteTableAsync(_attemptsTableClient);
 
             if (_seededMessageId is not null)
             {
@@ -188,6 +194,13 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
         Assert.Equal(Guid.Parse(deliveryIdHeader), receipt.DeliveryId);
         Assert.Equal(202, receipt.HttpStatusCode);
 
+        var attemptResponse =
+            await _attemptsTableClient.GetEntityIfExistsAsync<WebhookDeliveryAttemptEntity>(
+                TableKeyNormaliser.Normalise(_seededEventId),
+                TableKeyNormaliser.Normalise(_supplierId)
+            );
+        Assert.False(attemptResponse.HasValue);
+
         // Assert 4: MESH mailbox message was acknowledged and removed from the inbox
         var inboxAfter = await meshSandboxClient.GetInboxMessageIdsAsync();
         Assert.DoesNotContain(seeded.MessageId, inboxAfter);
@@ -222,7 +235,7 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
             req => req.BodyText.Contains(_seededEventId, StringComparison.OrdinalIgnoreCase)
         );
 
-        // Assert 3: no delivery receipt was persisted in Azurite Table Storage
+        // Assert 3: no delivery receipt was persisted, and failed attempt count was recorded as 1
         var receiptResponse =
             await _receiptsTableClient.GetEntityIfExistsAsync<WebhookDeliveryReceiptEntity>(
                 TableKeyNormaliser.Normalise(_seededEventId),
@@ -230,9 +243,82 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
             );
         Assert.False(receiptResponse.HasValue);
 
+        var attemptResponse =
+            await _attemptsTableClient.GetEntityAsync<WebhookDeliveryAttemptEntity>(
+                TableKeyNormaliser.Normalise(_seededEventId),
+                TableKeyNormaliser.Normalise(_supplierId)
+            );
+        Assert.Equal(1, attemptResponse.Value.AttemptCount);
+
         // Assert 4: MESH mailbox message remains unacknowledged for retry on the next run
         var inboxAfter = await meshSandboxClient.GetInboxMessageIdsAsync();
         Assert.Contains(seeded.MessageId, inboxAfter);
+    }
+
+    [Fact]
+    public async Task ShouldIncrementDeliveryAttemptHeaderAndPersistReceiptOnRecovery_WhenWebhookFailsThenRecovers()
+    {
+        // Arrange: start with the stub returning a retryable 503
+        _webhookStub!.ResponseStatusCode = StatusCodes.Status503ServiceUnavailable;
+
+        using var meshSandboxClient = new MeshSandboxClient();
+        var seeded = await meshSandboxClient.SendPdsRecordChangeAsync(_testNhsNumber);
+        _seededMessageId = seeded.MessageId;
+        _seededEventId = seeded.BundleId.ToString();
+
+        var expectedCertHash = _webhookStub.ServerCertificate.GetCertHash(HashAlgorithmName.SHA256);
+
+        // Act: two failed runs followed by a recovered 202 run
+        Assert.Equal(
+            NotificationServiceExitCodes.Success,
+            await RunNotificationServiceAsync(expectedCertHash)
+        );
+        Assert.Equal(
+            NotificationServiceExitCodes.Success,
+            await RunNotificationServiceAsync(expectedCertHash)
+        );
+
+        _webhookStub.ResponseStatusCode = StatusCodes.Status202Accepted;
+
+        Assert.Equal(
+            NotificationServiceExitCodes.Success,
+            await RunNotificationServiceAsync(expectedCertHash)
+        );
+
+        // Assert 1: all three requests arrived with incrementing X-SUI-Delivery-Attempt and stable X-SUI-Delivery-ID
+        var matchingRequests = _webhookStub
+            .ReceivedRequests.Where(req =>
+                req.BodyText.Contains(_seededEventId, StringComparison.OrdinalIgnoreCase)
+            )
+            .ToList();
+
+        Assert.Equal(3, matchingRequests.Count);
+        Assert.Equal("1", matchingRequests[0].Headers["X-SUI-Delivery-Attempt"]);
+        Assert.Equal("2", matchingRequests[1].Headers["X-SUI-Delivery-Attempt"]);
+        Assert.Equal("3", matchingRequests[2].Headers["X-SUI-Delivery-Attempt"]);
+
+        var stableDeliveryId = matchingRequests[0].Headers["X-SUI-Delivery-ID"];
+        Assert.Equal(stableDeliveryId, matchingRequests[1].Headers["X-SUI-Delivery-ID"]);
+        Assert.Equal(stableDeliveryId, matchingRequests[2].Headers["X-SUI-Delivery-ID"]);
+
+        // Assert 2: attempts table recorded the 2 failed attempts and receipt table recorded the 202 acknowledgement
+        var attemptResponse =
+            await _attemptsTableClient.GetEntityAsync<WebhookDeliveryAttemptEntity>(
+                TableKeyNormaliser.Normalise(_seededEventId),
+                TableKeyNormaliser.Normalise(_supplierId)
+            );
+        Assert.Equal(2, attemptResponse.Value.AttemptCount);
+
+        var receiptResponse =
+            await _receiptsTableClient.GetEntityAsync<WebhookDeliveryReceiptEntity>(
+                TableKeyNormaliser.Normalise(_seededEventId),
+                TableKeyNormaliser.Normalise(_supplierId)
+            );
+        Assert.Equal(202, receiptResponse.Value.HttpStatusCode);
+
+        // Assert 3: MESH message was acknowledged and removed after recovery
+        var inboxAfter = await meshSandboxClient.GetInboxMessageIdsAsync();
+        Assert.DoesNotContain(seeded.MessageId, inboxAfter);
     }
 
     private Task<int> RunNotificationServiceAsync(byte[] expectedCertHash) =>
@@ -248,6 +334,7 @@ public sealed class NotificationServiceEndToEndTests : IAsyncLifetime
                 "--TableStorage:ServiceUri=",
                 $"--TableStorage:SupplierWebhooksTableName={_suppliersTableName}",
                 $"--TableStorage:WebhookReceiptsTableName={_receiptsTableName}",
+                $"--TableStorage:WebhookDeliveryAttemptsTableName={_attemptsTableName}",
                 $"--ConnectionStrings:TableStorage={AzuriteConnectionString}",
                 "--NhsMeshConfig:MailboxBaseUrl=https://localhost:8700",
                 "--NhsMeshConfig:SharedKey=TestKey",

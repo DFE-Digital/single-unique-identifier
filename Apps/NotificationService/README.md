@@ -10,9 +10,9 @@ Each execution retrieves the messages listed in the NHS MESH mailbox and parses 
 
 The supplier webhook register repository, Key Vault secret client and HMAC-SHA256 HTTP delivery component are implemented and registered, but the orchestrator does not invoke them. End-to-end lifecycle notification delivery, retry coordination and storage of supplier acknowledgements remain to be implemented; see the [target end-to-end flow](../../Docs/Design/NotificationService/EndToEndFlow.md).
 
-The intended acknowledgement boundary is successful webhook delivery to suppliers. When several messages in an execution carry the same NHS number, the duplicates are acknowledged during processing and one non-duplicate message is kept; see [duplicate message handling](../../Docs/Design/NotificationService/DuplicateHandling.md). The non-duplicate message remains unacknowledged pending successful webhook delivery, so it remains available for retrieval on subsequent executions.
+The intended acknowledgement boundary is successful webhook delivery to suppliers. If there is an instance of several messages in an execution carry the same NHS number, the duplicates will not be treated any differently. The chances of duplicates occuring will not be high, if at all.
 
-MESH is the [accepted Alpha transport](../../Docs/adrs/0023-nhs-mns-integration.md) for two MNS `pds-record-change-2` subscriptions (`changed_gp=True` and `changed_nhsnumber=True`) covering all persons under 18.
+MESH is the [accepted Alpha transport](../../Docs/adrs/0023-nhs-mns-integration.md) for a single MNS `pds-record-change-2` subscription (`subjectage<18 AND (changed_gp=True OR changed_nhsnumber=True)`) covering all persons under 18.
 
 The [supplier lifecycle webhook contract v1](../../Docs/Design/Notifications-Webhooks/SupplierLifecycle/V1/Index.md) remains Draft pending technical and information-governance reviews and agreement of the acknowledgement timeout. The delivery component currently uses a three-second HTTP timeout; this does not make the proposed contract timeout an agreed SLA.
 
@@ -200,8 +200,8 @@ Do not commit secrets to the configuration files. Supply sensitive local values 
 ### Message payloads
 
 The mailbox receives [`pds-record-change-2` events](https://digital.nhs.uk/developer/api-catalogue/multicast-notification-service/pds-change-event)
-published by the NHS Multicast Notification Service (MNS), subscribed to with filters for GP changes
-and NHS number changes. The service does not tell the two apart: a notification only means something
+published by the NHS Multicast Notification Service (MNS), subscribed to with a combined filter for GP
+changes or NHS number changes. The service does not tell the two apart: a notification only means something
 about that person has changed. The NHS number filter is not in the public MNS documentation. The MESH
 workflow identifier they arrive under is **TBA** - it is not yet known. Each body is a FHIR Bundle (`type: history`) wrapping a
 `Parameters` resource that conforms to the R4 Subscriptions Backport `SubscriptionStatus` profile.
@@ -305,12 +305,12 @@ The Notification Service runs as an Azure Container Apps scheduled job. The init
 The deployment uses:
 
 - The shared Azure Container Registry and internal-only Container Apps environment from `terraform/core`.
-- A service-owned storage account with `SupplierWebhooks` and `WebhookReceipts` tables.
+- A service-owned storage account with `SupplierWebhooks`, `WebhookReceipts` and `WebhookDeliveryAttempts` tables.
 - A user-assigned managed identity for ACR image pulls and Table Storage access.
 - A private Table Storage endpoint and private DNS zone linked to the Container Apps VNet.
 - The existing Log Analytics workspace for container console logs.
 
-The Storage Account's public firewall is deny-by-default, with the Azure trusted-services bypass enabled. The job reaches Table Storage through its private endpoint, while the `SupplierWebhooks` and `WebhookReceipts` tables are provisioned through Azure Resource Manager rather than the public Storage data plane. No registry credentials or Table Storage keys are supplied to the application.
+The Storage Account's public firewall is deny-by-default, with the Azure trusted-services bypass enabled. The job reaches Table Storage through its private endpoint, while the `SupplierWebhooks`, `WebhookReceipts` and `WebhookDeliveryAttempts` tables are provisioned through Azure Resource Manager rather than the public Storage data plane. No registry credentials or Table Storage keys are supplied to the application.
 
 ### First deployment to an environment
 
