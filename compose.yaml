@@ -10,7 +10,7 @@ services:
       - azurite-data:/data
     command: azurite --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0
   aspire-dashboard:
-    image: mcr.microsoft.com/aspire/dashboard:13.6.5@sha256:e2b7cf9a4ead932de46c6fa2a289c7d6159cfcf06a51aa65f38253a8fae75407
+    image: mcr.microsoft.com/aspire/dashboard:17.0.0@sha256:69b9b095610997cc2b5a3c265acd5c9f8d6b6b5040ef8cfdccc8a66efff0252d
     container_name: sui-aspire-dashboard
     profiles:
       - aspire
