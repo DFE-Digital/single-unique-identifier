@@ -36,11 +36,6 @@ locals {
     local.name_prefix,
     var.region_short,
   )
-  private_dns_link_name = format(
-    "%spdnl-%s-notificationtable01",
-    local.name_prefix,
-    var.region_short,
-  )
   image = format(
     "%s/%s:%s",
     data.terraform_remote_state.core.outputs.container_registry_login_server,
@@ -238,21 +233,6 @@ resource "azapi_resource" "webhook_delivery_attempts" {
   body      = {}
 }
 
-resource "azurerm_private_dns_zone" "storage_table" {
-  name                = "privatelink.table.core.windows.net"
-  resource_group_name = data.terraform_remote_state.core.outputs.resource_group_name
-  tags                = local.tags
-}
-
-resource "azurerm_private_dns_zone_virtual_network_link" "storage_table" {
-  name                 = local.private_dns_link_name
-  private_dns_zone_id  = azurerm_private_dns_zone.storage_table.id
-  virtual_network_id   = data.terraform_remote_state.core.outputs.function_app_integration_vnet_id
-  registration_enabled = false
-
-  tags = local.tags
-}
-
 resource "azurerm_private_endpoint" "storage_table" {
   name                = local.private_endpoint_name
   location            = data.terraform_remote_state.core.outputs.resource_group_location
@@ -268,7 +248,7 @@ resource "azurerm_private_endpoint" "storage_table" {
 
   private_dns_zone_group {
     name                 = "storage-table"
-    private_dns_zone_ids = [azurerm_private_dns_zone.storage_table.id]
+    private_dns_zone_ids = [data.terraform_remote_state.core.outputs.private_dns_zone_storage_table_id]
   }
 
   tags = local.tags
