@@ -3,7 +3,7 @@
   "isRoot": true,
   "tools": {
     "csharpier": {
-      "version": "1.4.1",
+      "version": "1.4.2",
       "commands": [
         "csharpier"
       ],
@@ -17,14 +17,14 @@
       "rollForward": false
     },
     "dotnet-reportgenerator-globaltool": {
-      "version": "5.6.1",
+      "version": "5.6.3",
       "commands": [
         "reportgenerator"
       ],
       "rollForward": false
     },
     "powershell": {
-      "version": "7.7.0",
+      "version": "7.6.10",
       "commands": [
         "pwsh"
       ],
