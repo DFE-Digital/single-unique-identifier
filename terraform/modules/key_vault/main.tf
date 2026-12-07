@@ -32,13 +32,10 @@ resource "azurerm_key_vault" "this" {
 
   sku_name = "standard"
 
-  dynamic "network_acls" {
-    for_each = var.private_endpoint_subnet_id != null ? [1] : []
-    content {
-      default_action = "Deny"
-      bypass         = "AzureServices"
-      ip_rules       = var.allowed_ip_rules
-    }
+  network_acls {
+    default_action = "Deny"
+    bypass         = "AzureServices"
+    ip_rules       = var.allowed_ip_rules
   }
 
   tags = local.all_tags
