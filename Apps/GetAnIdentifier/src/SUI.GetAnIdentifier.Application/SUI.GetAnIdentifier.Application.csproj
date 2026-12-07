@@ -6,8 +6,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="FluentValidation" Version="12.1.1" />
+    <PackageReference Include="FluentValidation" Version="12.2.0" />
     <PackageReference Include="Microsoft.Azure.WebJobs.Extensions.OpenApi.Core" Version="1.6.0" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.15" />
     <PackageReference Include="OneOf" Version="3.0.271" />
   </ItemGroup>
 </Project>
