@@ -116,10 +116,11 @@ module "web_app" {
   resource_group_name = data.terraform_remote_state.core.outputs.resource_group_name
   location            = data.terraform_remote_state.core.outputs.resource_group_location
 
-  # UPDATED: Use auxiliary plan if it exists, otherwise fall back to the shared plan
+  # UPDATED: Use auxiliary plan if it exists, otherwise fall back to the shared plan.
+  # Use try() for auxiliary_app_service_integration_subnet_id so PR plans succeed before terraform/core is applied.
   service_plan_id           = data.terraform_remote_state.core.outputs.auxiliary_app_service_plan_id != null ? data.terraform_remote_state.core.outputs.auxiliary_app_service_plan_id : data.terraform_remote_state.core.outputs.app_service_plan_id
-  virtual_network_subnet_id = data.terraform_remote_state.core.outputs.auxiliary_app_service_plan_id != null ? data.terraform_remote_state.core.outputs.auxiliary_app_service_integration_subnet_id : data.terraform_remote_state.core.outputs.function_app_integration_subnet_id
-  vnet_route_all_enabled    = true
+  virtual_network_subnet_id = data.terraform_remote_state.core.outputs.auxiliary_app_service_plan_id != null ? try(data.terraform_remote_state.core.outputs.auxiliary_app_service_integration_subnet_id, null) : data.terraform_remote_state.core.outputs.function_app_integration_subnet_id
+  vnet_route_all_enabled    = data.terraform_remote_state.core.outputs.auxiliary_app_service_plan_id != null ? try(data.terraform_remote_state.core.outputs.auxiliary_app_service_integration_subnet_id, null) != null : true
 
   environment_tag  = var.environment_tag
   product          = var.product

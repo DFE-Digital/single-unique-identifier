@@ -247,8 +247,17 @@ resource "azurerm_private_endpoint" "storage_table" {
   }
 
   private_dns_zone_group {
-    name                 = "storage-table"
-    private_dns_zone_ids = [data.terraform_remote_state.core.outputs.private_dns_zone_storage_table_id]
+    name = "storage-table"
+    # Fall back to the deterministic DNS zone ID so PR plans succeed before terraform/core exports the new output.
+    private_dns_zone_ids = [
+      try(
+        data.terraform_remote_state.core.outputs.private_dns_zone_storage_table_id,
+        format(
+          "%s/providers/Microsoft.Network/privateDnsZones/privatelink.table.core.windows.net",
+          regex("^/subscriptions/[^/]+/resourceGroups/[^/]+", azurerm_storage_account.notification_service.id),
+        ),
+      ),
+    ]
   }
 
   tags = local.tags
