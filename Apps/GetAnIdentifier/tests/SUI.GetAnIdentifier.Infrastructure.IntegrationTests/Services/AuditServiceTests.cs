@@ -1,6 +1,7 @@
 ﻿using System.Security.Cryptography;
 using System.Text.Json;
 using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using SUI.GetAnIdentifier.Infrastructure.Models;
@@ -49,6 +50,11 @@ public class AuditServiceTests : IAsyncLifetime
             TraceParent = "TestsTraceParent",
         };
 
+        var getBlobOptions = new GetBlobsOptions
+        {
+            Prefix = $"{timestamp:yyyy/MM/dd}/{correlationId}_{timestamp.Ticks}.json",
+        };
+
         var expectedPrefix = $"{timestamp:yyyy/MM/dd}/{correlationId}_{timestamp.Ticks}.json";
         var auditHash = MD5.HashData(
             System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(auditEvent))
@@ -58,7 +64,7 @@ public class AuditServiceTests : IAsyncLifetime
         await _sut.SendAuditEventAsync(auditEvent);
 
         // Assert
-        foreach (var blobItem in _blobContainerClient.GetBlobs(prefix: expectedPrefix))
+        foreach (var blobItem in _blobContainerClient.GetBlobs(getBlobOptions))
         {
             Assert.Equal(auditHash, blobItem.Properties.ContentHash);
         }
