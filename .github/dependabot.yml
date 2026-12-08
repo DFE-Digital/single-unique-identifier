@@ -160,6 +160,9 @@ updates:
       - dependency-name: "FluentAssertions"
         update-types:
           - "version-update:semver-major" # Do not allow FluentAssertions to be upgraded past v7; v8+ requires a commercial licence.
+      - dependency-name: "powershell"
+        versions:
+          - ">= 7.7.0" # PowerShell 7.7+ targets .NET 11 and breaks dotnet tool restore on .NET 10.
     cooldown:
       semver-major-days: 30
       semver-minor-days: 7
@@ -183,6 +186,9 @@ updates:
       - dependency-name: "FluentAssertions"
         update-types:
           - "version-update:semver-major" # Do not allow FluentAssertions to be upgraded past v7; v8+ requires a commercial licence.
+      - dependency-name: "powershell"
+        versions:
+          - ">= 7.7.0" # PowerShell 7.7+ targets .NET 11 and breaks dotnet tool restore on .NET 10.
     cooldown:
       semver-major-days: 30
       semver-minor-days: 7
