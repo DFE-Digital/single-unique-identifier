@@ -28,8 +28,6 @@ locals {
     "service.namespace=${var.product}",
     "cloud.region=${var.location}",
   ])
-
-  auth_client_credentials = tomap(jsondecode(nonsensitive(var.ui_test_harness_auth_client_credentials)))
 }
 
 data "azurerm_client_config" "current" {}
@@ -109,12 +107,10 @@ resource "azurerm_key_vault_secret" "ui_harness_password" {
 }
 
 resource "azurerm_key_vault_secret" "ui_harness_auth_client_credentials" {
-  for_each = local.auth_client_credentials
-
-  name         = "UI-TEST-HARNESS-AUTH-CLIENT-${replace(each.key, "/[^0-9A-Za-z-]/", "-")}"
-  value        = sensitive(each.value)
+  name         = "UI-TEST-HARNESS-AUTH-CLIENT-CREDENTIALS"
+  value        = var.ui_test_harness_auth_client_credentials
   key_vault_id = module.key_vault.id
-  content_type = "text/plain"
+  content_type = "application/json"
   tags         = local.secret_tags
 
   depends_on = [
@@ -152,12 +148,9 @@ module "web_app" {
 
       # Key Vault References mapped to App Settings
       UI_TEST_HARNESS_PASSWORD = "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${azurerm_key_vault_secret.ui_harness_password.name}/)"
+      AuthClientCredentials    = "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${azurerm_key_vault_secret.ui_harness_auth_client_credentials.name}/)"
     },
     var.ui_harness_app_settings,
-    {
-      for client_id, secret in azurerm_key_vault_secret.ui_harness_auth_client_credentials :
-      "AuthClientCredentials__${client_id}" => "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${secret.name}/)"
-    },
   )
   tags = var.tags
 }

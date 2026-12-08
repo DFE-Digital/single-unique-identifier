@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SUI.UIHarness.Web.Models;
 
 namespace SUI.UIHarness.Web.Services;
@@ -17,12 +18,22 @@ public class GetAnIdentifierAuthClientProvider : IGetAnIdentifierAuthClientProvi
 
     private AuthClient[] Load()
     {
-        var clients = new List<AuthClient>();
-        var clientsFromSettings = _configuration.GetSection("AuthClientCredentials").GetChildren();
-        foreach (var client in clientsFromSettings.Where(c => c.Value != null))
+        var section = _configuration.GetSection("AuthClientCredentials");
+
+        if (!string.IsNullOrWhiteSpace(section.Value))
         {
-            clients.Add(new AuthClient(client.Key, client.Value!, client.Key, true));
+            var credentials = JsonSerializer.Deserialize<Dictionary<string, string>>(section.Value)
+                ?? throw new InvalidOperationException("AuthClientCredentials could not be deserialised as a JSON map.");
+
+            return credentials
+                .Where(kvp => !string.IsNullOrWhiteSpace(kvp.Key) && !string.IsNullOrWhiteSpace(kvp.Value))
+                .Select(kvp => new AuthClient(kvp.Key, kvp.Value, kvp.Key, true))
+                .ToArray();
         }
-        return clients.ToArray();
+
+        return section.GetChildren()
+            .Where(c => !string.IsNullOrWhiteSpace(c.Value))
+            .Select(c => new AuthClient(c.Key, c.Value!, c.Key, true))
+            .ToArray();
     }
 }
