@@ -95,6 +95,17 @@ variable "auth_settings_access_token_url" {
 variable "ui_test_harness_auth_client_credentials" {
   description = "AuthClientCredentials JSON map for the UI Test Harness injected from GitHub Secrets."
   type        = string
-  default     = null
   sensitive   = true
+
+  validation {
+    condition = try(
+      length(tomap(jsondecode(var.ui_test_harness_auth_client_credentials))) > 0 &&
+      alltrue([
+        for client_id, secret in tomap(jsondecode(var.ui_test_harness_auth_client_credentials)) :
+        trimspace(client_id) != "" && trimspace(secret) != ""
+      ]),
+      false,
+    )
+    error_message = "ui_test_harness_auth_client_credentials must be a non-empty JSON object mapping non-empty client IDs to non-empty client secrets when use_ui_test_harness is true."
+  }
 }

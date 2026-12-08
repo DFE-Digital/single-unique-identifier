@@ -29,7 +29,7 @@ locals {
     "cloud.region=${var.location}",
   ])
 
-  auth_client_credentials = jsondecode(nonsensitive(coalesce(var.ui_test_harness_auth_client_credentials, "{}")))
+  auth_client_credentials = tomap(jsondecode(nonsensitive(var.ui_test_harness_auth_client_credentials)))
 }
 
 data "azurerm_client_config" "current" {}
