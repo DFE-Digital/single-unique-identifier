@@ -299,26 +299,33 @@ This is achieved via the `AuthClientCredentials` configuration functionality tha
 
 Ultimately this is driven by GitHub Environment Secrets called:
 
-- `AUTH_CLIENT_IDS_JSON_MAP`
-- `AUTH_CLIENT_SECRETS_JSON_MAP`
+- `AUTH_CLIENT_IDS_JSON_MAP` (used by Auth Emulator and Get an Identifier)
+- `AUTH_CLIENT_SECRETS_JSON_MAP` (used by Auth Emulator and smoke tests)
+- `UI_TEST_HARNESS_AUTH_CLIENT_CREDENTIALS` (used by the UI Test Harness)
 
-Both secrets must be JSON maps, where the key is the original Client ID and the value is the corresponding private value.
-
-`AUTH_CLIENT_IDS_JSON_MAP` expects a map of `OriginalClientId` to `SensitiveClientId`, for example:
+`AUTH_CLIENT_IDS_JSON_MAP` expects a JSON map of `OriginalClientId` to `SensitiveClientId`, for example:
 
 ```json
 {"CLIENT_ID_LOCAL_AUTHORITY_01":"sensitive-client-id-1","CLIENT_ID_EDUCATION_01":"sensitive-client-id-2"}
 ```
 
-`AUTH_CLIENT_SECRETS_JSON_MAP` expects a map of `OriginalClientId` to `SensitiveClientSecret`, for example:
+`AUTH_CLIENT_SECRETS_JSON_MAP` expects a JSON map of `OriginalClientId` to `SensitiveClientSecret`, for example:
 
 ```json
 {"CLIENT_ID_LOCAL_AUTHORITY_01":"sensitive-client-secret-1","CLIENT_ID_EDUCATION_01":"sensitive-client-secret-2"}
 ```
 
+`UI_TEST_HARNESS_AUTH_CLIENT_CREDENTIALS` expects a non-empty JSON map of the actual `SensitiveClientId` (e.g. a GUID or Entra client ID) to its corresponding `SensitiveClientSecret`, for example:
+
+```json
+{"sensitive-client-id-1":"sensitive-client-secret-1","sensitive-client-id-2":"sensitive-client-secret-2"}
+```
+
+When `use_ui_test_harness` is enabled, Terraform validates that `UI_TEST_HARNESS_AUTH_CLIENT_CREDENTIALS` is a non-empty JSON object mapping non-empty client IDs to non-empty secrets, stores it as a single Key Vault secret (`UI-TEST-HARNESS-AUTH-CLIENT-CREDENTIALS`), and exposes it to the web app via the `AuthClientCredentials` Key Vault reference. Populate it in each target GitHub Environment with the client IDs and secrets registered in your environment's identity provider (or generated alongside the Auth Emulator secrets below).
+
 **It is important to note that these values must be a single line. They must not be multi-line. Newline characters break the GitHub workflows!**
 
-The PowerShell script `scripts/generate-auth-client-credentials-secrets.ps1` exists to help generate the values.
+The PowerShell script `scripts/generate-auth-client-credentials-secrets.ps1` exists to help generate all three secret values (or templates).
 
 To generate secret values:
 
