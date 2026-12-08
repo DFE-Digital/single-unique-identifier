@@ -2,16 +2,16 @@
   <Folder Name="/Apps/" />
   <Folder Name="/Apps/AuthEmulator/" />
   <Folder Name="/Apps/AuthEmulator/src/">
-    <Project Path="Apps\AuthEmulator\src\SUI.AuthEmulator\SUI.AuthEmulator.csproj" Type="C#" />
+    <Project Path="Apps\AuthEmulator\src\SUI.AuthEmulator\SUI.AuthEmulator.csproj" />
   </Folder>
   <Folder Name="/Apps/AuthEmulator/tests/">
-    <Project Path="Apps\AuthEmulator\tests\SUI.AuthEmulator.UnitTests\SUI.AuthEmulator.UnitTests.csproj" Type="C#" />
+    <Project Path="Apps\AuthEmulator\tests\SUI.AuthEmulator.UnitTests\SUI.AuthEmulator.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Apps/GetAnIdentifier/" />
   <Folder Name="/Apps/GetAnIdentifier/src/">
-    <Project Path="Apps\GetAnIdentifier\src\SUI.GetAnIdentifier.API\SUI.GetAnIdentifier.API.csproj" Type="C#" />
-    <Project Path="Apps\GetAnIdentifier\src\SUI.GetAnIdentifier.Application\SUI.GetAnIdentifier.Application.csproj" Type="C#" />
-    <Project Path="Apps\GetAnIdentifier\src\SUI.GetAnIdentifier.Infrastructure\SUI.GetAnIdentifier.Infrastructure.csproj" Type="C#" />
+    <Project Path="Apps\GetAnIdentifier\src\SUI.GetAnIdentifier.API\SUI.GetAnIdentifier.API.csproj" />
+    <Project Path="Apps\GetAnIdentifier\src\SUI.GetAnIdentifier.Application\SUI.GetAnIdentifier.Application.csproj" />
+    <Project Path="Apps\GetAnIdentifier\src\SUI.GetAnIdentifier.Infrastructure\SUI.GetAnIdentifier.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/Apps/GetAnIdentifier/tests/">
     <Project Path="Apps\GetAnIdentifier\tests\SUI.GetAnIdentifier.API.UnitTests\SUI.GetAnIdentifier.API.UnitTests.csproj" />
@@ -20,18 +20,19 @@
   </Folder>
   <Folder Name="/Apps/NotificationService/" />
   <Folder Name="/Apps/NotificationService/src/">
-    <Project Path="Apps\NotificationService\src\SUI.NotificationService\SUI.NotificationService.csproj" Type="C#" />
-    <Project Path="Apps\NotificationService\src\SUI.NotificationService.Application\SUI.NotificationService.Application.csproj" Type="C#" />
-    <Project Path="Apps\NotificationService\src\SUI.NotificationService.Infrastructure\SUI.NotificationService.Infrastructure.csproj" Type="C#" />
-    <Project Path="Apps\NotificationService\src\SUI.NotificationService.Mesh\SUI.NotificationService.Mesh.csproj" Type="C#" />
-    <Project Path="Apps\NotificationService\src\SUI.NotificationService.Webhooks\SUI.NotificationService.Webhooks.csproj" Type="C#" />
+    <Project Path="Apps\NotificationService\src\SUI.NotificationService\SUI.NotificationService.csproj" />
+    <Project Path="Apps\NotificationService\src\SUI.NotificationService.Application\SUI.NotificationService.Application.csproj" />
+    <Project Path="Apps\NotificationService\src\SUI.NotificationService.Infrastructure\SUI.NotificationService.Infrastructure.csproj" />
+    <Project Path="Apps\NotificationService\src\SUI.NotificationService.Mesh\SUI.NotificationService.Mesh.csproj" />
+    <Project Path="Apps\NotificationService\src\SUI.NotificationService.Webhooks\SUI.NotificationService.Webhooks.csproj" />
   </Folder>
   <Folder Name="/Apps/NotificationService/tests/">
-    <Project Path="Apps\NotificationService\tests\SUI.NotificationService.UnitTests\SUI.NotificationService.UnitTests.csproj" Type="C#" />
-    <Project Path="Apps\NotificationService\tests\SUI.NotificationService.Infrastructure.UnitTests\SUI.NotificationService.Infrastructure.UnitTests.csproj" Type="C#" />
-    <Project Path="Apps/NotificationService/tests/SUI.NotificationService.Application.UnitTests/SUI.NotificationService.Application.UnitTests.csproj" Type="C#" />
-    <Project Path="Apps\NotificationService\tests\SUI.NotificationService.Mesh.UnitTests\SUI.NotificationService.Mesh.UnitTests.csproj" Type="C#" />
-    <Project Path="Apps\NotificationService\tests\SUI.NotificationService.Infrastructure.IntegrationTests\SUI.NotificationService.Infrastructure.IntegrationTests.csproj" Type="C#" />
+    <Project Path="Apps\NotificationService\tests\SUI.NotificationService.UnitTests\SUI.NotificationService.UnitTests.csproj" />
+    <Project Path="Apps\NotificationService\tests\SUI.NotificationService.Infrastructure.UnitTests\SUI.NotificationService.Infrastructure.UnitTests.csproj" />
+    <Project Path="Apps/NotificationService/tests/SUI.NotificationService.Application.UnitTests/SUI.NotificationService.Application.UnitTests.csproj" />
+    <Project Path="Apps\NotificationService\tests\SUI.NotificationService.Mesh.UnitTests\SUI.NotificationService.Mesh.UnitTests.csproj" />
+    <Project Path="Apps/NotificationService/tests/SUI.NotificationService.EndToEndTests/SUI.NotificationService.EndToEndTests.csproj" />
+    <Project Path="Apps\NotificationService\tests\SUI.NotificationService.Infrastructure.IntegrationTests\SUI.NotificationService.Infrastructure.IntegrationTests.csproj" />
   </Folder>
   <Folder Name="/Apps/UIHarness/" />
   <Folder Name="/Apps/UIHarness/src/">
@@ -39,14 +40,13 @@
   </Folder>
   <Folder Name="/Libs/" />
   <Folder Name="/Libs/src/">
-    <Project Path="Libs\src\SUI.Shared\SUI.Shared.csproj" Type="C#" />
+    <Project Path="Libs\src\SUI.Shared\SUI.Shared.csproj" />
   </Folder>
   <Folder Name="/Libs/tests/">
-    <Project Path="Libs\tests\SUI.Shared.UnitTests\SUI.Shared.UnitTests.csproj" Type="C#" />
+    <Project Path="Libs\tests\SUI.Shared.UnitTests\SUI.Shared.UnitTests.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">
     <File Path="nuget.config" />
     <File Path="README.md" />
   </Folder>
-  <Project Path="Apps/NotificationService/tests/SUI.NotificationService.EndToEndTests/SUI.NotificationService.EndToEndTests.csproj" />
 </Solution>
