@@ -10,6 +10,7 @@ namespace SUI.GetAnIdentifier.Infrastructure.UnitTests.Services;
 public class FhirAuthTokenServiceTests
 {
     private readonly IOptions<AuthTokenServiceConfig> _subOptions;
+    private readonly IOptions<PdsSecrets> _subSecrets;
     private readonly ILogger<FhirAuthTokenService> _subLogger;
     private readonly IHttpClientFactory _subHttpClientFactory;
     private readonly MockHttpMessageHandler _mockHttpMessageHandler;
@@ -21,6 +22,7 @@ public class FhirAuthTokenServiceTests
     public FhirAuthTokenServiceTests()
     {
         _subOptions = Substitute.For<IOptions<AuthTokenServiceConfig>>();
+        _subSecrets = Substitute.For<IOptions<PdsSecrets>>();
         _subLogger = Substitute.For<ILogger<FhirAuthTokenService>>();
         _subHttpClientFactory = Substitute.For<IHttpClientFactory>();
 
@@ -28,11 +30,17 @@ public class FhirAuthTokenServiceTests
             new AuthTokenServiceConfig
             {
                 NHS_DIGITAL_ACCESS_TOKEN_EXPIRES_IN_MINUTES = 5,
+                NHS_DIGITAL_FHIR_ENDPOINT = "https://test.dummyfhir.api/fhir",
+                NHS_DIGITAL_TOKEN_URL = "https://test.dummynhs.api/token",
+            }
+        );
+
+        _subSecrets.Value.Returns(
+            new PdsSecrets
+            {
                 NHS_DIGITAL_PRIVATE_KEY = GenerateDummyPrivateKey(),
                 NHS_DIGITAL_KID = DummyKid,
                 NHS_DIGITAL_CLIENT_ID = DummyClientId,
-                NHS_DIGITAL_FHIR_ENDPOINT = "https://test.dummyfhir.api/fhir",
-                NHS_DIGITAL_TOKEN_URL = "https://test.dummynhs.api/token",
             }
         );
 
@@ -56,7 +64,12 @@ public class FhirAuthTokenServiceTests
 
     private FhirAuthTokenService CreateService()
     {
-        return new FhirAuthTokenService(_subOptions, _subLogger, _subHttpClientFactory);
+        return new FhirAuthTokenService(
+            _subOptions,
+            _subSecrets,
+            _subLogger,
+            _subHttpClientFactory
+        );
     }
 
     [Fact]

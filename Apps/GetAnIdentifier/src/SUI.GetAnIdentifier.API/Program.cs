@@ -1,6 +1,9 @@
 using System.IO.Abstractions;
+using Azure.Identity;
+using Azure.Security.KeyVault.Secrets;
 using Azure.Storage.Blobs;
 using Microsoft.Azure.Functions.Worker.Builder;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -18,8 +21,23 @@ using SUI.GetAnIdentifier.Infrastructure.Services;
 
 var builder = FunctionsApplication.CreateBuilder(args);
 
-// Strongly Typed Configuration Validation on Startup
-builder.Services.AddStartupConfigurationValidation(builder.Configuration);
+builder.Services.LoadSettings(builder.Configuration);
+
+var vaultUriValue = builder.Configuration["KeyVault:VaultUri"];
+
+// Load secrets from settings if key vault uri is not configured
+if (string.IsNullOrWhiteSpace(vaultUriValue))
+    builder.Services.LoadSecretsFromSettings(builder.Configuration);
+else if (
+    !Uri.TryCreate(vaultUriValue, UriKind.Absolute, out var vaultUri)
+    || vaultUri.Scheme != Uri.UriSchemeHttps
+)
+    throw new InvalidOperationException("KeyVault:VaultUri must be an absolute https:// URI.");
+else
+    builder.Configuration.AddAzureKeyVault(
+        new SecretClient(vaultUri, new DefaultAzureCredential()),
+        new GetAnIdKeyVaultSecretManager()
+    );
 
 // Register OpenID Connect ConfigurationManager as a Singleton to cache public keys across function invocations
 builder.Services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(sp =>

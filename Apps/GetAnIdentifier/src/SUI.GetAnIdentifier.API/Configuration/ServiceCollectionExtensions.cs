@@ -7,7 +7,7 @@ namespace SUI.GetAnIdentifier.API.Configuration;
 
 public static class ServiceCollectionExtensions
 {
-    public static IServiceCollection AddStartupConfigurationValidation(
+    public static IServiceCollection LoadSettings(
         this IServiceCollection services,
         IConfiguration configuration
     )
@@ -24,11 +24,28 @@ public static class ServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        return services;
+    }
+
+    public static IServiceCollection LoadSecretsFromSettings(
+        this IServiceCollection services,
+        IConfiguration configuration
+    )
+    {
+        services
+            .AddOptions<JwtSecrets>()
+            .Bind(configuration.GetSection(JwtSecrets.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services
+            .AddOptions<PdsSecrets>()
+            .Bind(configuration.GetSection(PdsSecrets.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
         // Register the custom PEM validator
-        services.AddSingleton<
-            IValidateOptions<AuthTokenServiceConfig>,
-            AuthTokenServiceConfigValidator
-        >();
+        services.AddSingleton<IValidateOptions<PdsSecrets>, PdsSecretsValidator>();
 
         return services;
     }

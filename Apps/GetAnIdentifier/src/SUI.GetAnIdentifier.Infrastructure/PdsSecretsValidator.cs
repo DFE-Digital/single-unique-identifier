@@ -3,9 +3,9 @@ using Microsoft.Extensions.Options;
 
 namespace SUI.GetAnIdentifier.Infrastructure;
 
-public sealed class AuthTokenServiceConfigValidator : IValidateOptions<AuthTokenServiceConfig>
+public sealed class PdsSecretsValidator : IValidateOptions<PdsSecrets>
 {
-    public ValidateOptionsResult Validate(string? name, AuthTokenServiceConfig options)
+    public ValidateOptionsResult Validate(string? name, PdsSecrets options)
     {
         // Leave missing or blank values to the [Required] validator; this validator
         // only checks the format of a supplied private key.
