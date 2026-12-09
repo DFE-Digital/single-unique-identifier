@@ -418,7 +418,7 @@ jobs:
 
   smoke-test:
     name: Notification Service - smoke test
-    if: ${{ github.event_name != 'pull_request' && inputs.notification_service_job_enabled }}
+    if: ${{ github.event_name != 'pull_request' && inputs.notification_service_job_enabled && inputs.apply == true }}
     needs: terraform
     timeout-minutes: 15
     runs-on: ubuntu-latest
@@ -512,7 +512,14 @@ jobs:
   # so this always-running job provides a stable check name that passes on skip or success.
   ci-gate:
     name: Notification Service - CI Gate
-    needs: [ detect-changes, build-and-test, end-to-end-test, resolve-image, validate-container ]
+    needs:
+      [
+        detect-changes,
+        build-and-test,
+        end-to-end-test,
+        resolve-image,
+        validate-container,
+      ]
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
@@ -559,3 +566,4 @@ jobs:
             echo "Pull request with relevant changes requires validate-container to pass, got: $VALIDATE_RESULT."
             exit 1
           fi
+
