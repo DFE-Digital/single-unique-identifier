@@ -233,6 +233,24 @@ resource "azapi_resource" "webhook_delivery_attempts" {
   body      = {}
 }
 
+# Ownership of privatelink.table.core.windows.net and its VNet link moved to terraform/core.
+# Remove from notification-service state without destroying the live Azure resources.
+removed {
+  from = azurerm_private_dns_zone.storage_table
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = azurerm_private_dns_zone_virtual_network_link.storage_table
+
+  lifecycle {
+    destroy = false
+  }
+}
+
 resource "azurerm_private_endpoint" "storage_table" {
   name                = local.private_endpoint_name
   location            = data.terraform_remote_state.core.outputs.resource_group_location

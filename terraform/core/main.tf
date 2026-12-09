@@ -117,7 +117,9 @@ locals {
     storage_blob       = "storageblob01"
     storage_file       = "storagefile01"
     storage_queue      = "storagequeue01"
-    storage_table      = "storagetable01"
+    # Preserves the existing VNet link name migrated from terraform/notification-service
+    # because Azure only allows one link per VNet per Private DNS Zone.
+    storage_table      = "notificationtable01"
     monitor            = "monitor01"
     monitor_oms        = "monitoroms01"
     monitor_ods        = "monitorods01"
@@ -333,6 +335,31 @@ resource "azurerm_private_dns_zone_virtual_network_link" "shared" {
   registration_enabled = false
 
   tags = local.base_tags
+}
+
+# Temporary import blocks to adopt the existing Table Storage Private DNS Zone and
+# VNet link previously owned by terraform/notification-service. Once all existing
+# environments have applied this migration, these blocks can be removed.
+import {
+  to = azurerm_private_dns_zone.shared["storage_table"]
+  id = format(
+    "/subscriptions/%s/resourceGroups/%s/providers/Microsoft.Network/privateDnsZones/privatelink.table.core.windows.net",
+    data.azurerm_client_config.current.subscription_id,
+    module.resource_group.name,
+  )
+}
+
+import {
+  to = azurerm_private_dns_zone_virtual_network_link.shared["storage_table"]
+  id = format(
+    "/subscriptions/%s/resourceGroups/%s/providers/Microsoft.Network/privateDnsZones/privatelink.table.core.windows.net/virtualNetworkLinks/%s%spdnl-%s-%s",
+    data.azurerm_client_config.current.subscription_id,
+    module.resource_group.name,
+    var.subscription_prefix,
+    var.environment_id,
+    var.region_short,
+    local.private_dns_link_descriptors["storage_table"],
+  )
 }
 
 resource "azurerm_log_analytics_workspace" "shared" {
