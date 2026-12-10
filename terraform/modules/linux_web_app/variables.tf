@@ -112,3 +112,15 @@ variable "application_insights_connection_string" {
   type        = string
   default     = null
 }
+
+variable "virtual_network_subnet_id" {
+  description = "Optional subnet ID for regional VNet integration (must be delegated to Microsoft.Web/serverFarms)."
+  type        = string
+  default     = null
+}
+
+variable "vnet_route_all_enabled" {
+  description = "Whether all outbound traffic from the web app (including Key Vault references) is routed through the integrated VNet."
+  type        = bool
+  default     = false
+}

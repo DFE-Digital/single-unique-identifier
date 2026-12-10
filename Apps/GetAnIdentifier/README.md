@@ -49,10 +49,10 @@ Also, Windows only, ensure the line endings in your `.env` file are LF, not CRLF
 
 ### To run locally
 
-#### Run Azurite
+#### Run Azurite (from repo root)
 
 ```
-docker run -d -p 10000:10000 -p 10001:10001 -p 10002:10002 --name sui-azurite mcr.microsoft.com/azure-storage/azurite
+docker compose up -d azurite
 ```
 
 #### Run AuthEmulator

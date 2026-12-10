@@ -72,6 +72,13 @@ locals {
     var.environment_id,
     var.region_short,
   )
+  auxiliary_app_service_integration_subnet_name = "snet-auxiliary-app-service-integration"
+  auxiliary_app_service_integration_nsg_name = format(
+    "%s%snsg-%s-auxappint01",
+    var.subscription_prefix,
+    var.environment_id,
+    var.region_short,
+  )
   container_registry_private_endpoint_name = format(
     "%s%spe-%s-acr01",
     var.subscription_prefix,
@@ -97,6 +104,7 @@ locals {
     storage_blob       = "privatelink.blob.core.windows.net"
     storage_file       = "privatelink.file.core.windows.net"
     storage_queue      = "privatelink.queue.core.windows.net"
+    storage_table      = "privatelink.table.core.windows.net"
     monitor            = "privatelink.monitor.azure.com"
     monitor_oms        = "privatelink.oms.opinsights.azure.com"
     monitor_ods        = "privatelink.ods.opinsights.azure.com"
@@ -109,6 +117,9 @@ locals {
     storage_blob       = "storageblob01"
     storage_file       = "storagefile01"
     storage_queue      = "storagequeue01"
+    # Preserves the existing VNet link name migrated from terraform/notification-service
+    # because Azure only allows one link per VNet per Private DNS Zone.
+    storage_table      = "notificationtable01"
     monitor            = "monitor01"
     monitor_oms        = "monitoroms01"
     monitor_ods        = "monitorods01"
@@ -260,6 +271,46 @@ resource "azapi_resource" "private_endpoints_subnet" {
   }
 }
 
+# Delegated subnet for regional VNet integration of apps on the auxiliary App Service plan
+# (e.g. UI Test Harness). A Microsoft.Web/serverFarms subnet can only be integrated with
+# a single App Service plan, so the auxiliary plan requires its own delegated subnet.
+resource "azurerm_network_security_group" "auxiliary_app_service_integration" {
+  count = var.use_auxiliary_asp ? 1 : 0
+
+  name                = local.auxiliary_app_service_integration_nsg_name
+  location            = module.resource_group.location
+  resource_group_name = module.resource_group.name
+
+  tags = local.base_tags
+}
+
+resource "azapi_resource" "auxiliary_app_service_integration_subnet" {
+  count = var.use_auxiliary_asp ? 1 : 0
+
+  type      = "Microsoft.Network/virtualNetworks/subnets@2022-07-01"
+  name      = local.auxiliary_app_service_integration_subnet_name
+  parent_id = azurerm_virtual_network.function_app_integration.id
+
+  body = {
+    properties = {
+      addressPrefix = "10.250.0.128/27"
+      delegations = [
+        {
+          name = "app-service-delegation"
+          properties = {
+            serviceName = "Microsoft.Web/serverFarms"
+          }
+        },
+      ]
+      networkSecurityGroup = {
+        id = azurerm_network_security_group.auxiliary_app_service_integration[0].id
+      }
+    }
+  }
+
+  depends_on = [azapi_resource.private_endpoints_subnet]
+}
+
 resource "azurerm_private_dns_zone" "shared" {
   for_each = local.private_dns_zones
 
@@ -286,6 +337,31 @@ resource "azurerm_private_dns_zone_virtual_network_link" "shared" {
   tags = local.base_tags
 }
 
+# Temporary import blocks to adopt the existing Table Storage Private DNS Zone and
+# VNet link previously owned by terraform/notification-service. Once all existing
+# environments have applied this migration, these blocks can be removed.
+import {
+  to = azurerm_private_dns_zone.shared["storage_table"]
+  id = format(
+    "/subscriptions/%s/resourceGroups/%s/providers/Microsoft.Network/privateDnsZones/privatelink.table.core.windows.net",
+    data.azurerm_client_config.current.subscription_id,
+    module.resource_group.name,
+  )
+}
+
+import {
+  to = azurerm_private_dns_zone_virtual_network_link.shared["storage_table"]
+  id = format(
+    "/subscriptions/%s/resourceGroups/%s/providers/Microsoft.Network/privateDnsZones/privatelink.table.core.windows.net/virtualNetworkLinks/%s%spdnl-%s-%s",
+    data.azurerm_client_config.current.subscription_id,
+    module.resource_group.name,
+    var.subscription_prefix,
+    var.environment_id,
+    var.region_short,
+    local.private_dns_link_descriptors["storage_table"],
+  )
+}
+
 resource "azurerm_log_analytics_workspace" "shared" {
   name                = local.log_analytics_workspace_name
   resource_group_name = module.resource_group.name
@@ -297,11 +373,13 @@ resource "azurerm_log_analytics_workspace" "shared" {
 }
 
 resource "azurerm_application_insights" "shared" {
-  name                = local.app_insights_name
-  resource_group_name = module.resource_group.name
-  location            = module.resource_group.location
-  application_type    = "web"
-  workspace_id        = azurerm_log_analytics_workspace.shared.id
+  name                       = local.app_insights_name
+  resource_group_name        = module.resource_group.name
+  location                   = module.resource_group.location
+  application_type           = "web"
+  workspace_id               = azurerm_log_analytics_workspace.shared.id
+  internet_ingestion_enabled = false
+  internet_query_enabled     = true
 
   tags = local.base_tags
 }
@@ -309,7 +387,7 @@ resource "azurerm_application_insights" "shared" {
 resource "azurerm_monitor_private_link_scope" "shared" {
   name                  = local.monitor_private_link_scope_name
   resource_group_name   = module.resource_group.name
-  ingestion_access_mode = "Open"
+  ingestion_access_mode = "PrivateOnly"
   query_access_mode     = "Open"
 
   tags = local.base_tags
@@ -368,7 +446,11 @@ resource "azurerm_container_registry" "shared" {
   sku                           = var.container_registry_sku
   admin_enabled                 = false
   anonymous_pull_enabled        = false
-  public_network_access_enabled = true
+  public_network_access_enabled = false
+
+  network_rule_set {
+    default_action = "Deny"
+  }
 
   tags = local.base_tags
 }
@@ -420,7 +502,10 @@ resource "azurerm_container_app_environment" "shared" {
 
   tags = local.base_tags
 
-  # Both subnets modify the same VNet. Completing them first prevents Azure
-  # from rejecting the private endpoint subnet with AnotherOperationInProgress.
-  depends_on = [azapi_resource.private_endpoints_subnet]
+  # All subnets modify the same VNet. Completing them first prevents Azure
+  # from rejecting concurrent subnet operations with AnotherOperationInProgress.
+  depends_on = [
+    azapi_resource.private_endpoints_subnet,
+    azapi_resource.auxiliary_app_service_integration_subnet,
+  ]
 }
