@@ -109,3 +109,9 @@ variable "ui_test_harness_auth_client_credentials" {
     error_message = "ui_test_harness_auth_client_credentials must be a non-empty JSON object mapping non-empty client IDs to non-empty client secrets when use_ui_test_harness is true."
   }
 }
+
+variable "ci_runner_ip" {
+  description = "Optional IPv4 address of the CI/CD runner temporarily whitelisted during Terraform data-plane operations."
+  type        = string
+  default     = null
+}

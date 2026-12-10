@@ -23,6 +23,7 @@ module "app" {
   ui_test_harness_password                = var.ui_test_harness_password
   auth_settings_access_token_url          = var.auth_settings_access_token_url
   ui_test_harness_auth_client_credentials = var.ui_test_harness_auth_client_credentials
+  ci_runner_ip                            = var.ci_runner_ip
 }
 
 # Moving top-level resources down into the conditional 'app' sub-module to prevent destroy/recreate during refactoring.

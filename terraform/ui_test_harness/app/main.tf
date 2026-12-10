@@ -62,6 +62,8 @@ module "key_vault" {
 
   tenant_id                  = data.azurerm_client_config.current.tenant_id
   rbac_authorization_enabled = var.key_vault_use_rbac
+  private_endpoint_subnet_id = data.terraform_remote_state.core.outputs.private_endpoints_subnet_id
+  allowed_ip_rules           = var.ci_runner_ip != null ? ["${var.ci_runner_ip}/32"] : []
 
   environment_tag  = var.environment_tag
   product          = var.product
@@ -127,8 +129,11 @@ module "web_app" {
   resource_group_name = data.terraform_remote_state.core.outputs.resource_group_name
   location            = data.terraform_remote_state.core.outputs.resource_group_location
 
-  # UPDATED: Use auxiliary plan if it exists, otherwise fall back to the shared plan
-  service_plan_id = data.terraform_remote_state.core.outputs.auxiliary_app_service_plan_id != null ? data.terraform_remote_state.core.outputs.auxiliary_app_service_plan_id : data.terraform_remote_state.core.outputs.app_service_plan_id
+  # UPDATED: Use auxiliary plan if it exists, otherwise fall back to the shared plan.
+  # Use try() for auxiliary_app_service_integration_subnet_id so PR plans succeed before terraform/core is applied.
+  service_plan_id           = data.terraform_remote_state.core.outputs.auxiliary_app_service_plan_id != null ? data.terraform_remote_state.core.outputs.auxiliary_app_service_plan_id : data.terraform_remote_state.core.outputs.app_service_plan_id
+  virtual_network_subnet_id = data.terraform_remote_state.core.outputs.auxiliary_app_service_plan_id != null ? try(data.terraform_remote_state.core.outputs.auxiliary_app_service_integration_subnet_id, null) : data.terraform_remote_state.core.outputs.function_app_integration_subnet_id
+  vnet_route_all_enabled    = data.terraform_remote_state.core.outputs.auxiliary_app_service_plan_id != null ? try(data.terraform_remote_state.core.outputs.auxiliary_app_service_integration_subnet_id, null) != null : true
 
   environment_tag  = var.environment_tag
   product          = var.product
