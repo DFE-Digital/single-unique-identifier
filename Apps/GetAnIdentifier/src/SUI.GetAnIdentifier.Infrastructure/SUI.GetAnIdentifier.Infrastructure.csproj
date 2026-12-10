@@ -9,6 +9,9 @@
     <PackageReference Include="Azure.Storage.Blobs" Version="12.30.2" />
     <PackageReference Include="FluentValidation" Version="12.2.0" />
     <PackageReference Include="Hl7.Fhir.R4" Version="6.9.0" />
+    <!--Microsoft.Bcl.Cryptography is a transitive dependency, and is pinned at this version due to a vulnerability. 
+    This can be removed after Microsoft.IdentityModel.Tokens is updated to automatically require this version.-->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.15" />
     <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.15" />
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.23.0" />

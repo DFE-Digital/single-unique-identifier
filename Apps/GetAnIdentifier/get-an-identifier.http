@@ -1,8 +1,8 @@
 ### Local Testing Configuration for GetAnIdentifier API
 #
 # PREREQUISITES:
-# 1. Run Azurite (local storage for audit logs):
-#    docker run -d -p 10000:10000 -p 10001:10001 -p 10002:10002 --name sui-azurite mcr.microsoft.com/azure-storage/azurite
+# 1. Run Azurite from repository root (local storage for audit logs):
+#    docker compose up -d azurite
 #
 # 2. Run AuthEmulator (OAuth2 Token Provider):
 #    cd Apps/AuthEmulator/src/SUI.AuthEmulator && dotnet run
