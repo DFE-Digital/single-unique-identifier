@@ -7,7 +7,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Azure.Data.Tables" Version="12.13.0" />
     <PackageReference Include="coverlet.collector" Version="10.1.1" />
     <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.15" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />

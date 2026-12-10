@@ -828,10 +828,8 @@
         "type": "Project",
         "dependencies": {
           "Azure.Storage.Blobs": "[12.30.2, )",
-          "FluentValidation": "[12.2.0, )",
           "Hl7.Fhir.R4": "[6.9.0, )",
           "Microsoft.Extensions.Http": "[10.0.15, )",
-          "Microsoft.Extensions.Options": "[10.0.15, )",
           "Microsoft.IdentityModel.JsonWebTokens": "[8.23.0, )",
           "SUI.GetAnIdentifier.Application": "[1.0.0, )"
         }
