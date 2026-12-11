@@ -4,7 +4,7 @@ using SUI.GetAnIdentifier.Infrastructure;
 
 namespace SUI.GetAnIdentifier.API.Configuration;
 
-internal sealed class GetAnIdKeyVaultSecretManager : KeyVaultSecretManager
+public sealed class GetAnIdKeyVaultSecretManager : KeyVaultSecretManager
 {
     private static readonly Dictionary<string, string> SecretMap = new(
         StringComparer.OrdinalIgnoreCase
