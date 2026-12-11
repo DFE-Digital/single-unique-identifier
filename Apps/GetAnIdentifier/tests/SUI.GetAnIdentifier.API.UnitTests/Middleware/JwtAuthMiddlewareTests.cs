@@ -28,14 +28,14 @@ public class JwtAuthMiddlewareTests
         Substitute.For<IAuthContextFactory>();
     private readonly IConfigurationManager<OpenIdConnectConfiguration> _mockConfigManager =
         Substitute.For<IConfigurationManager<OpenIdConnectConfiguration>>();
-    private readonly IOptions<AuthSettings> _mockOptions = Substitute.For<IOptions<AuthSettings>>();
+    private readonly IOptions<JwtSecrets> _mockOptions = Substitute.For<IOptions<JwtSecrets>>();
     private readonly ILogger<JwtAuthMiddleware> _mockLogger = Substitute.For<
         ILogger<JwtAuthMiddleware>
     >();
     private readonly IAuditService _mockAuditService = Substitute.For<IAuditService>();
     private readonly TimeProvider _timeProvider = Substitute.For<TimeProvider>();
 
-    private readonly AuthSettings _authSettings;
+    private readonly JwtSecrets _authSettings;
     private readonly RSA _genuineRsa;
     private readonly string _genuineKid = "kid-genuine-01";
 
@@ -44,14 +44,10 @@ public class JwtAuthMiddlewareTests
     private JwtAuthMiddlewareTests()
     {
         _genuineRsa = RSA.Create(2048);
-        _authSettings = new AuthSettings
+        _authSettings = new JwtSecrets
         {
             Issuer = "https://sandbox.api.example.gov.uk/sui-get-an-identifier/auth",
             Audience = "sui-get-an-identifier-api",
-            AccessTokenUrl = "https://localhost:7250/api/v1/auth/token",
-            OidcDiscoveryUrl = "https://localhost:7250/api/v1/.well-known/openid-configuration",
-            UseAuthStoreForAuthorisation = false, // Explicitly set for mocked AuthContextFactory predictability,
-            OauthScope = "scope./default",
         };
         _mockOptions.Value.Returns(_authSettings);
         _timeProvider

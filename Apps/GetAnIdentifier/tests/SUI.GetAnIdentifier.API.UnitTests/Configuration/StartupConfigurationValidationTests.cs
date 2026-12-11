@@ -20,7 +20,8 @@ public class StartupConfigurationValidationTests
 
         var services = new ServiceCollection();
 
-        services.AddStartupConfigurationValidation(configuration);
+        services.LoadSettings(configuration);
+        services.LoadSecretsFromSettings(configuration);
 
         return services.BuildServiceProvider();
     }
@@ -40,13 +41,14 @@ public class StartupConfigurationValidationTests
         {
             { $"{AuthSettings.SectionName}:OidcDiscoveryUrl", "https://valid.com/.well-known" },
             { $"{AuthSettings.SectionName}:AccessTokenUrl", "https://valid.com/token" },
+            { $"{AuthSettings.SectionName}:OauthScope", "valid.scope" },
         };
 
         var provider = BuildServiceProviderWithConfig(settings);
 
         // Act & Assert
         var exception = Assert.Throws<OptionsValidationException>(() =>
-            provider.GetRequiredService<IOptions<AuthSettings>>().Value
+            provider.GetRequiredService<IOptions<JwtSecrets>>().Value
         );
 
         Assert.Contains("OIDC Issuer is required", exception.Message);
@@ -63,6 +65,7 @@ public class StartupConfigurationValidationTests
             { $"{AuthSettings.SectionName}:Audience", "test-audience" },
             { $"{AuthSettings.SectionName}:OidcDiscoveryUrl", "not-a-valid-url" }, // INVALID
             { $"{AuthSettings.SectionName}:AccessTokenUrl", "https://valid.com/token" },
+            { $"{AuthSettings.SectionName}:OauthScope", "valid.scope" },
         };
 
         var provider = BuildServiceProviderWithConfig(settings);
@@ -81,7 +84,7 @@ public class StartupConfigurationValidationTests
         // Arrange - Missing Private Key and KID
         var settings = new Dictionary<string, string?>
         {
-            { $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_CLIENT_ID", "client-123" },
+            { $"{PdsSecrets.SectionName}:NHS_DIGITAL_CLIENT_ID", "client-123" },
             {
                 $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_FHIR_ENDPOINT",
                 "https://valid.com/fhir"
@@ -100,7 +103,7 @@ public class StartupConfigurationValidationTests
 
         // Act & Assert
         var exception = Assert.Throws<OptionsValidationException>(() =>
-            provider.GetRequiredService<IOptions<AuthTokenServiceConfig>>().Value
+            provider.GetRequiredService<IOptions<PdsSecrets>>().Value
         );
 
         Assert.Contains("NHS Digital Private Key is required", exception.Message);
@@ -113,9 +116,9 @@ public class StartupConfigurationValidationTests
         // Arrange
         var settings = new Dictionary<string, string?>
         {
-            { $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_CLIENT_ID", "client-123" },
-            { $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_KID", "kid-123" },
-            { $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_PRIVATE_KEY", "secret" },
+            { $"{PdsSecrets.SectionName}:NHS_DIGITAL_CLIENT_ID", "client-123" },
+            { $"{PdsSecrets.SectionName}:NHS_DIGITAL_KID", "kid-123" },
+            { $"{PdsSecrets.SectionName}:NHS_DIGITAL_PRIVATE_KEY", "secret" },
             { $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_FHIR_ENDPOINT", "not-a-url" }, // INVALID
             { $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_TOKEN_URL", "also-not-a-url" }, // INVALID
             {
@@ -141,19 +144,18 @@ public class StartupConfigurationValidationTests
         // Arrange
         var settings = new Dictionary<string, string?>
         {
-            // AuthSettings
-            { $"{AuthSettings.SectionName}:Issuer", "https://valid.com/issuer" },
-            { $"{AuthSettings.SectionName}:Audience", "audience" },
+            // JWT Secrets
+            { $"{JwtSecrets.SectionName}:Issuer", "https://valid.com/issuer" },
+            { $"{JwtSecrets.SectionName}:Audience", "audience" },
+            // Auth Settings
             { $"{AuthSettings.SectionName}:OidcDiscoveryUrl", "https://valid.com/.well-known" },
             { $"{AuthSettings.SectionName}:AccessTokenUrl", "https://valid.com/token" },
             { $"{AuthSettings.SectionName}:OauthScope", "scope/.default" },
-            // AuthTokenServiceConfig
-            { $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_CLIENT_ID", "client-123" },
-            { $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_KID", "kid-123" },
-            {
-                $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_PRIVATE_KEY",
-                GenerateValidRsaPem()
-            },
+            // PDS Secrets
+            { $"{PdsSecrets.SectionName}:NHS_DIGITAL_CLIENT_ID", "client-123" },
+            { $"{PdsSecrets.SectionName}:NHS_DIGITAL_KID", "kid-123" },
+            { $"{PdsSecrets.SectionName}:NHS_DIGITAL_PRIVATE_KEY", GenerateValidRsaPem() },
+            // Auth Token Service Config
             {
                 $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_FHIR_ENDPOINT",
                 "https://valid.com/fhir"
@@ -171,11 +173,15 @@ public class StartupConfigurationValidationTests
         var provider = BuildServiceProviderWithConfig(settings);
 
         // Act
+        var jwtSecrets = provider.GetRequiredService<IOptions<JwtSecrets>>().Value;
         var authSettings = provider.GetRequiredService<IOptions<AuthSettings>>().Value;
+        var pdsSecrets = provider.GetRequiredService<IOptions<PdsSecrets>>().Value;
         var nhsConfig = provider.GetRequiredService<IOptions<AuthTokenServiceConfig>>().Value;
 
         // Assert - No exceptions thrown and validation passed
+        Assert.NotNull(jwtSecrets);
         Assert.NotNull(authSettings);
+        Assert.NotNull(pdsSecrets);
         Assert.NotNull(nhsConfig);
     }
 
@@ -190,17 +196,18 @@ public class StartupConfigurationValidationTests
         // Arrange
         var settings = new Dictionary<string, string?>
         {
-            { $"{AuthSettings.SectionName}:Issuer", invalidIssuer },
-            { $"{AuthSettings.SectionName}:Audience", "audience" },
+            { $"{JwtSecrets.SectionName}:Issuer", invalidIssuer },
+            { $"{JwtSecrets.SectionName}:Audience", "audience" },
             { $"{AuthSettings.SectionName}:OidcDiscoveryUrl", "https://valid.com/.well-known" },
             { $"{AuthSettings.SectionName}:AccessTokenUrl", "https://valid.com/token" },
+            { $"{AuthSettings.SectionName}:OauthScope", "valid.scope" },
         };
 
         var provider = BuildServiceProviderWithConfig(settings);
 
         // Act & Assert
         var exception = Assert.Throws<OptionsValidationException>(() =>
-            provider.GetRequiredService<IOptions<AuthSettings>>().Value
+            provider.GetRequiredService<IOptions<JwtSecrets>>().Value
         );
 
         Assert.Contains("OIDC Issuer must be an absolute HTTPS URI", exception.Message);
@@ -212,10 +219,10 @@ public class StartupConfigurationValidationTests
         // Arrange
         var settings = new Dictionary<string, string?>
         {
-            { $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_CLIENT_ID", "client-id" },
-            { $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_KID", "kid" },
+            { $"{PdsSecrets.SectionName}:NHS_DIGITAL_CLIENT_ID", "client-id" },
+            { $"{PdsSecrets.SectionName}:NHS_DIGITAL_KID", "kid" },
             // Pass a malformed string instead of a valid PEM
-            { $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_PRIVATE_KEY", "not-a-valid-pem" },
+            { $"{PdsSecrets.SectionName}:NHS_DIGITAL_PRIVATE_KEY", "not-a-valid-pem" },
             {
                 $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_FHIR_ENDPOINT",
                 "https://valid.com/"
@@ -234,7 +241,7 @@ public class StartupConfigurationValidationTests
 
         // Act & Assert
         var exception = Assert.Throws<OptionsValidationException>(() =>
-            provider.GetRequiredService<IOptions<AuthTokenServiceConfig>>().Value
+            provider.GetRequiredService<IOptions<PdsSecrets>>().Value
         );
 
         Assert.Contains(
@@ -249,13 +256,10 @@ public class StartupConfigurationValidationTests
         // Arrange
         var settings = new Dictionary<string, string?>
         {
-            { $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_CLIENT_ID", "client-id" },
-            { $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_KID", "kid" },
+            { $"{PdsSecrets.SectionName}:NHS_DIGITAL_CLIENT_ID", "client-id" },
+            { $"{PdsSecrets.SectionName}:NHS_DIGITAL_KID", "kid" },
             // Use the helper to pass a mathematically valid RSA key
-            {
-                $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_PRIVATE_KEY",
-                GenerateValidRsaPem()
-            },
+            { $"{PdsSecrets.SectionName}:NHS_DIGITAL_PRIVATE_KEY", GenerateValidRsaPem() },
             {
                 $"{AuthTokenServiceConfig.SectionName}:NHS_DIGITAL_FHIR_ENDPOINT",
                 "https://valid.com/"
@@ -273,11 +277,11 @@ public class StartupConfigurationValidationTests
         var provider = BuildServiceProviderWithConfig(settings);
 
         // Act
-        var options = provider.GetRequiredService<IOptions<AuthTokenServiceConfig>>().Value;
+        var secrets = provider.GetRequiredService<IOptions<PdsSecrets>>().Value;
 
         // Assert
-        Assert.NotNull(options.NHS_DIGITAL_PRIVATE_KEY);
-        Assert.StartsWith("-----BEGIN RSA PRIVATE KEY-----", options.NHS_DIGITAL_PRIVATE_KEY);
+        Assert.NotNull(secrets.NHS_DIGITAL_PRIVATE_KEY);
+        Assert.StartsWith("-----BEGIN RSA PRIVATE KEY-----", secrets.NHS_DIGITAL_PRIVATE_KEY);
     }
 
     [Fact]
@@ -286,8 +290,8 @@ public class StartupConfigurationValidationTests
         // Arrange - Provide an invalid configuration (e.g., malformed Issuer)
         var invalidSettings = new Dictionary<string, string?>
         {
-            { $"{AuthSettings.SectionName}:Issuer", "not-a-valid-url" },
-            { $"{AuthSettings.SectionName}:Audience", "audience" },
+            { $"{JwtSecrets.SectionName}:Issuer", "not-a-valid-url" },
+            { $"{JwtSecrets.SectionName}:Audience", "audience" },
             { $"{AuthSettings.SectionName}:OidcDiscoveryUrl", "https://valid.com/.well-known" },
             { $"{AuthSettings.SectionName}:AccessTokenUrl", "https://valid.com/token" },
         };
@@ -300,8 +304,9 @@ public class StartupConfigurationValidationTests
             .ConfigureServices(
                 (context, services) =>
                 {
-                    // Wire up the EXACT same extension method used by Program.cs
-                    services.AddStartupConfigurationValidation(context.Configuration);
+                    // Wire up the EXACT same extension methods used by Program.cs
+                    services.LoadSettings(context.Configuration);
+                    services.LoadSecretsFromSettings(context.Configuration);
                 }
             );
 
