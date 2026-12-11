@@ -7,12 +7,6 @@
 
   <ItemGroup>
     <PackageReference Include="Hl7.Fhir.R4" Version="6.9.0" />
-    <PackageReference Include="Microsoft.Extensions.Caching.Abstractions" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.15" />
-    <PackageReference
-      Include="Microsoft.Extensions.DependencyInjection.Abstractions"
-      Version="10.0.15"
-    />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
   </ItemGroup>
   <ItemGroup>

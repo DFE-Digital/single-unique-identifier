@@ -30,7 +30,7 @@ This process is not a poller. It reads whatever is waiting, processes it and exi
 
 ## Prerequisites
 
-- .NET SDK 10.0.102 or later, as configured in the repository's `global.json`.
+- The .NET SDK pinned in the repository's [`global.json`](../../global.json) and the .NET 10 runtime.
 - Docker or Podman (or another container runtime), to run the local [NHS MESH sandbox](https://github.com/NHSDigital/mesh-sandbox) that stands in for a real MESH mailbox during local development.
 
 ## Local MESH sandbox
