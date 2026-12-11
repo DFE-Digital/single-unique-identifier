@@ -1,9 +1,6 @@
 using System.IO.Abstractions;
-using Azure.Identity;
-using Azure.Security.KeyVault.Secrets;
 using Azure.Storage.Blobs;
 using Microsoft.Azure.Functions.Worker.Builder;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -28,16 +25,8 @@ var vaultUriValue = builder.Configuration["KeyVault:VaultUri"];
 // Load secrets from settings if key vault uri is not configured
 if (string.IsNullOrWhiteSpace(vaultUriValue))
     builder.Services.LoadSecretsFromSettings(builder.Configuration);
-else if (
-    !Uri.TryCreate(vaultUriValue, UriKind.Absolute, out var vaultUri)
-    || vaultUri.Scheme != Uri.UriSchemeHttps
-)
-    throw new InvalidOperationException("KeyVault:VaultUri must be an absolute https:// URI.");
 else
-    builder.Configuration.AddAzureKeyVault(
-        new SecretClient(vaultUri, new DefaultAzureCredential()),
-        new GetAnIdKeyVaultSecretManager()
-    );
+    builder.Services.LoadSecretsFromKeyVault(builder.Configuration, vaultUriValue);
 
 // Register OpenID Connect ConfigurationManager as a Singleton to cache public keys across function invocations
 builder.Services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(sp =>
@@ -66,13 +55,11 @@ builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddSingleton(x =>
 {
-    var connectionString =
-        builder.Configuration["AzureWebJobsStorage"]
+    var connectionString = builder.Configuration["AzureWebJobsStorage"]
         ?? throw new InvalidOperationException(
             "Missing required configuration value 'AzureWebJobsStorage'."
         );
-    var containerName =
-        builder.Configuration["AuditStorage:ContainerName"]
+    var containerName = builder.Configuration["AuditStorage:ContainerName"]
         ?? throw new InvalidOperationException(
             "Missing required configuration value 'AuditStorage:ContainerName'."
         );
@@ -94,14 +81,11 @@ builder.UseMiddleware<AuditMiddleware>();
 builder.UseMiddleware<JwtAuthMiddleware>();
 
 // HTTP Clients
-builder.Services.AddHttpClient(
-    "nhs-auth-api",
-    (sp, client) =>
-    {
-        // Using the strongly-typed, validated configuration
-        var config = sp.GetRequiredService<IOptions<AuthTokenServiceConfig>>().Value;
-        client.BaseAddress = new Uri(config.NHS_DIGITAL_TOKEN_URL);
-    }
-);
+builder.Services.AddHttpClient("nhs-auth-api", (sp, client) =>
+{
+    // Using the strongly-typed, validated configuration
+    var config = sp.GetRequiredService<IOptions<AuthTokenServiceConfig>>().Value;
+    client.BaseAddress = new Uri(config.NHS_DIGITAL_TOKEN_URL);
+});
 
 await builder.Build().RunAsync();

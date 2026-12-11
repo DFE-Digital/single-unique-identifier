@@ -1,3 +1,4 @@
+using Azure.Identity;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -46,6 +47,29 @@ public static class ServiceCollectionExtensions
 
         // Register the custom PEM validator
         services.AddSingleton<IValidateOptions<PdsSecrets>, PdsSecretsValidator>();
+
+        return services;
+    }
+
+    public static IServiceCollection LoadSecretsFromKeyVault(
+        this IServiceCollection services,
+        IConfigurationManager configuration,
+        string vaultUriValue
+    )
+    {
+        if (
+            !Uri.TryCreate(vaultUriValue, UriKind.Absolute, out var vaultUri)
+            || vaultUri.Scheme != Uri.UriSchemeHttps
+        )
+            throw new InvalidOperationException(
+                "KeyVault:VaultUri must be an absolute https:// URI."
+            );
+
+        configuration.AddAzureKeyVault(
+            vaultUri,
+            new DefaultAzureCredential(),
+            new GetAnIdKeyVaultSecretManager()
+        );
 
         return services;
     }

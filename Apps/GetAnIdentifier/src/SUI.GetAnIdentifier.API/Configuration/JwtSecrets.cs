@@ -4,7 +4,7 @@ namespace SUI.GetAnIdentifier.API.Configuration;
 
 public class JwtSecrets
 {
-    public const string SectionName = nameof(JwtSecrets);
+    public const string SectionName = "JwtSecrets";
 
     [Required(ErrorMessage = "OIDC Issuer is required")]
     [AbsoluteHttpsUri(ErrorMessage = "OIDC Issuer must be an absolute HTTPS URI")]

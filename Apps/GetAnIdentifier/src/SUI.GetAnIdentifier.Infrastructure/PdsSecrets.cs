@@ -1,12 +1,10 @@
 using System.ComponentModel.DataAnnotations;
-using System.Diagnostics.CodeAnalysis;
 
 namespace SUI.GetAnIdentifier.Infrastructure;
 
-[ExcludeFromCodeCoverage]
 public class PdsSecrets
 {
-    public static string SectionName => nameof(PdsSecrets);
+    public static string SectionName => "PdsSecrets";
 
     [Required(ErrorMessage = "NHS Digital Client ID is required")]
     public required string NHS_DIGITAL_CLIENT_ID { get; init; }
