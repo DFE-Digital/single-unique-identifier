@@ -36,11 +36,6 @@ locals {
     local.name_prefix,
     var.region_short,
   )
-  private_dns_link_name = format(
-    "%spdnl-%s-notificationtable01",
-    local.name_prefix,
-    var.region_short,
-  )
   image = format(
     "%s/%s:%s",
     data.terraform_remote_state.core.outputs.container_registry_login_server,
@@ -90,6 +85,8 @@ module "key_vault" {
 
   tenant_id                  = data.azurerm_client_config.current.tenant_id
   rbac_authorization_enabled = var.key_vault_use_rbac
+  private_endpoint_subnet_id = data.terraform_remote_state.core.outputs.private_endpoints_subnet_id
+  allowed_ip_rules           = var.ci_runner_ip != null ? ["${var.ci_runner_ip}/32"] : []
 
   environment_tag  = var.environment_tag
   product          = var.product
@@ -236,19 +233,22 @@ resource "azapi_resource" "webhook_delivery_attempts" {
   body      = {}
 }
 
-resource "azurerm_private_dns_zone" "storage_table" {
-  name                = "privatelink.table.core.windows.net"
-  resource_group_name = data.terraform_remote_state.core.outputs.resource_group_name
-  tags                = local.tags
+# Ownership of privatelink.table.core.windows.net and its VNet link moved to terraform/core.
+# Remove from notification-service state without destroying the live Azure resources.
+removed {
+  from = azurerm_private_dns_zone.storage_table
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-resource "azurerm_private_dns_zone_virtual_network_link" "storage_table" {
-  name                 = local.private_dns_link_name
-  private_dns_zone_id  = azurerm_private_dns_zone.storage_table.id
-  virtual_network_id   = data.terraform_remote_state.core.outputs.function_app_integration_vnet_id
-  registration_enabled = false
+removed {
+  from = azurerm_private_dns_zone_virtual_network_link.storage_table
 
-  tags = local.tags
+  lifecycle {
+    destroy = false
+  }
 }
 
 resource "azurerm_private_endpoint" "storage_table" {
@@ -265,8 +265,17 @@ resource "azurerm_private_endpoint" "storage_table" {
   }
 
   private_dns_zone_group {
-    name                 = "storage-table"
-    private_dns_zone_ids = [azurerm_private_dns_zone.storage_table.id]
+    name = "storage-table"
+    # Fall back to the deterministic DNS zone ID so PR plans succeed before terraform/core exports the new output.
+    private_dns_zone_ids = [
+      try(
+        data.terraform_remote_state.core.outputs.private_dns_zone_storage_table_id,
+        format(
+          "%s/providers/Microsoft.Network/privateDnsZones/privatelink.table.core.windows.net",
+          regex("^/subscriptions/[^/]+/resourceGroups/[^/]+", azurerm_storage_account.notification_service.id),
+        ),
+      ),
+    ]
   }
 
   tags = local.tags
@@ -276,6 +285,7 @@ resource "azurerm_storage_account_network_rules" "notification_service" {
   storage_account_id = azurerm_storage_account.notification_service.id
   default_action     = "Deny"
   bypass             = ["AzureServices"]
+  ip_rules           = var.ci_runner_ip != null ? [var.ci_runner_ip] : []
 
   # ARM table provisioning and the private endpoint must be ready before the
   # public firewall is closed.

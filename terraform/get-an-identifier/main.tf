@@ -69,6 +69,8 @@ module "key_vault" {
 
   tenant_id                  = data.azurerm_client_config.current.tenant_id
   rbac_authorization_enabled = var.key_vault_use_rbac
+  private_endpoint_subnet_id = data.terraform_remote_state.core.outputs.private_endpoints_subnet_id
+  allowed_ip_rules           = var.ci_runner_ip != null ? ["${var.ci_runner_ip}/32"] : []
 
   environment_tag  = var.environment_tag
   product          = var.product
@@ -149,6 +151,30 @@ resource "azurerm_key_vault_secret" "nhs_digital_client_id" {
   ]
 }
 
+resource "azurerm_key_vault_secret" "auth_settings_issuer" {
+  name         = "auth-settings-issuer"
+  value        = var.auth_settings_issuer
+  key_vault_id = module.key_vault.id
+  content_type = "text/plain"
+  tags         = local.secret_tags
+  depends_on = [
+    module.rbac_assignments_terraform_operator,
+    azurerm_key_vault_access_policy.terraform_operator
+  ]
+}
+
+resource "azurerm_key_vault_secret" "auth_settings_audience" {
+  name         = "auth-settings-audience"
+  value        = var.auth_settings_audience
+  key_vault_id = module.key_vault.id
+  content_type = "text/plain"
+  tags         = local.secret_tags
+  depends_on = [
+    module.rbac_assignments_terraform_operator,
+    azurerm_key_vault_access_policy.terraform_operator
+  ]
+}
+
 module "function_app" {
   source = "../modules/linux_function_app"
 
@@ -159,6 +185,8 @@ module "function_app" {
 
   storage_account_name              = local.function_storage_account_name
   app_service_integration_subnet_id = data.terraform_remote_state.core.outputs.function_app_integration_subnet_id
+  private_endpoint_subnet_id        = data.terraform_remote_state.core.outputs.private_endpoints_subnet_id
+  storage_allowed_ip_rules          = var.ci_runner_ip != null ? [var.ci_runner_ip] : []
   log_analytics_workspace_id        = data.terraform_remote_state.core.outputs.log_analytics_workspace_id
 
   environment_tag  = var.environment_tag
@@ -169,8 +197,12 @@ module "function_app" {
 
   app_settings = merge(
     {
-      AuthSettings__Issuer           = var.auth_settings_issuer
-      AuthSettings__Audience         = var.auth_settings_audience
+      NhsAuthConfig__NHS_DIGITAL_PRIVATE_KEY = "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${azurerm_key_vault_secret.nhs_digital_private_key.name}/)"
+      NhsAuthConfig__NHS_DIGITAL_KID         = "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${azurerm_key_vault_secret.nhs_digital_kid.name}/)"
+      NhsAuthConfig__NHS_DIGITAL_CLIENT_ID   = "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${azurerm_key_vault_secret.nhs_digital_client_id.name}/)"
+      AuthSettings__Issuer                   = "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${azurerm_key_vault_secret.auth_settings_issuer.name}/)"
+      AuthSettings__Audience                 = "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${azurerm_key_vault_secret.auth_settings_audience.name}/)"
+
       AuthSettings__OidcDiscoveryUrl = var.auth_settings_oidc_discovery_url
       AuthSettings__AccessTokenUrl   = var.auth_settings_access_token_url
       AuthSettings__OauthScope       = var.auth_settings_oauth_scope
@@ -180,10 +212,6 @@ module "function_app" {
       FUNCTIONS_WORKER_RUNTIME = "dotnet-isolated"
       WEBSITE_RUN_FROM_PACKAGE = "1"
       OTEL_RESOURCE_ATTRIBUTES = local.otel_resource_attributes
-
-      NhsAuthConfig__NHS_DIGITAL_PRIVATE_KEY = "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${azurerm_key_vault_secret.nhs_digital_private_key.name}/)"
-      NhsAuthConfig__NHS_DIGITAL_KID         = "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${azurerm_key_vault_secret.nhs_digital_kid.name}/)"
-      NhsAuthConfig__NHS_DIGITAL_CLIENT_ID   = "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${azurerm_key_vault_secret.nhs_digital_client_id.name}/)"
     },
 
     var.getanidentifier_app_settings
