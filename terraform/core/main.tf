@@ -337,31 +337,6 @@ resource "azurerm_private_dns_zone_virtual_network_link" "shared" {
   tags = local.base_tags
 }
 
-# Temporary import blocks to adopt the existing Table Storage Private DNS Zone and
-# VNet link previously owned by terraform/notification-service. Once all existing
-# environments have applied this migration, these blocks can be removed.
-import {
-  to = azurerm_private_dns_zone.shared["storage_table"]
-  id = format(
-    "/subscriptions/%s/resourceGroups/%s/providers/Microsoft.Network/privateDnsZones/privatelink.table.core.windows.net",
-    data.azurerm_client_config.current.subscription_id,
-    module.resource_group.name,
-  )
-}
-
-import {
-  to = azurerm_private_dns_zone_virtual_network_link.shared["storage_table"]
-  id = format(
-    "/subscriptions/%s/resourceGroups/%s/providers/Microsoft.Network/privateDnsZones/privatelink.table.core.windows.net/virtualNetworkLinks/%s%spdnl-%s-%s",
-    data.azurerm_client_config.current.subscription_id,
-    module.resource_group.name,
-    var.subscription_prefix,
-    var.environment_id,
-    var.region_short,
-    local.private_dns_link_descriptors["storage_table"],
-  )
-}
-
 resource "azurerm_log_analytics_workspace" "shared" {
   name                = local.log_analytics_workspace_name
   resource_group_name = module.resource_group.name
