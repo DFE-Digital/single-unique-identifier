@@ -38,9 +38,9 @@ The recommended approach to running the 'Get an Identifier' app locally is:
 You may need to remove these lines from your Get an Identifier API's `local.settings.json`:
 
 ```
-    "NhsAuthConfig:NHS_DIGITAL_CLIENT_ID": "",
-    "NhsAuthConfig:NHS_DIGITAL_KID": "",
-    "NhsAuthConfig:NHS_DIGITAL_PRIVATE_KEY": "",
+    "PdsSecrets:NHS_DIGITAL_CLIENT_ID": "",
+    "PdsSecrets:NHS_DIGITAL_KID": "",
+    "PdsSecrets:NHS_DIGITAL_PRIVATE_KEY": "",
 ```
 
 Ensure that your `.env` file is located in the same directory as your Get an Identifier API's `local.settings.json` file.
