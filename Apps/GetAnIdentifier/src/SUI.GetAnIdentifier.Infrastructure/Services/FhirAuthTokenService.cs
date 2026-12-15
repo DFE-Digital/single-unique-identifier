@@ -12,6 +12,7 @@ namespace SUI.GetAnIdentifier.Infrastructure.Services;
 
 public sealed class FhirAuthTokenService(
     IOptions<AuthTokenServiceConfig> options,
+    IOptions<PdsSecrets> pdsSecrets,
     ILogger<FhirAuthTokenService> logger,
     IHttpClientFactory httpClientFactory
 ) : IFhirAuthTokenService, IDisposable
@@ -20,6 +21,7 @@ public sealed class FhirAuthTokenService(
     private readonly SemaphoreSlim _renewalLock = new(1, 1);
     private readonly HttpClient _httpClient = httpClientFactory.CreateClient("nhs-auth-api");
     private readonly AuthTokenServiceConfig _options = options.Value;
+    private readonly PdsSecrets _pdsSecrets = pdsSecrets.Value;
     private volatile CachedToken? _cachedToken;
     private string? _privateKey;
     private string? _clientId;
@@ -75,13 +77,14 @@ public sealed class FhirAuthTokenService(
         );
 
         _privateKey =
-            _options.NHS_DIGITAL_PRIVATE_KEY
-            ?? throw new ArgumentNullException(_options.NHS_DIGITAL_PRIVATE_KEY);
+            _pdsSecrets.NHS_DIGITAL_PRIVATE_KEY
+            ?? throw new ArgumentNullException(_pdsSecrets.NHS_DIGITAL_PRIVATE_KEY);
         _clientId =
-            _options.NHS_DIGITAL_CLIENT_ID
-            ?? throw new ArgumentNullException(_options.NHS_DIGITAL_CLIENT_ID);
+            _pdsSecrets.NHS_DIGITAL_CLIENT_ID
+            ?? throw new ArgumentNullException(_pdsSecrets.NHS_DIGITAL_CLIENT_ID);
         _kid =
-            _options.NHS_DIGITAL_KID ?? throw new ArgumentNullException(_options.NHS_DIGITAL_KID);
+            _pdsSecrets.NHS_DIGITAL_KID
+            ?? throw new ArgumentNullException(_pdsSecrets.NHS_DIGITAL_KID);
 
         if (logger.IsEnabled(LogLevel.Information))
         {

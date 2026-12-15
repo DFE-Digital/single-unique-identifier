@@ -45,13 +45,13 @@
 7. Create the `.env` file by running the following commands:
     * The recommended location for the `.env` file is in the same directory as the `.csproj` file for the host application, for example: `Apps/GetAnIdentifier/src/SUI.GetAnIdentifier.API/.env`
     1. ```
-       echo "export NhsAuthConfig__NHS_DIGITAL_PRIVATE_KEY=\"$(openssl rsa -in $KID.pem -traditional -out -)\"" > .env
+       echo "export PdsSecrets__NHS_DIGITAL_PRIVATE_KEY=\"$(openssl rsa -in $KID.pem -traditional -out -)\"" > .env
        ```
     2. ```
-       echo "export NhsAuthConfig__NHS_DIGITAL_KID=\"$KID\"" >> .env
+       echo "export PdsSecrets__NHS_DIGITAL_KID=\"$KID\"" >> .env
        ```
     3. ```
-       echo "export NhsAuthConfig__NHS_DIGITAL_CLIENT_ID=\"$API_KEY\"" >> .env
+       echo "export PdsSecrets__NHS_DIGITAL_CLIENT_ID=\"$API_KEY\"" >> .env
        ```
 
 ## Troubleshooting
@@ -64,7 +64,7 @@ For example, check your `Apps/GetAnIdentifier/src/SUI.GetAnIdentifier.API/local.
 and **remove** these lines:
 ```
 // REMOVE these lines from local.settings.json:
-"NhsAuthConfig:NHS_DIGITAL_CLIENT_ID": "",
-"NhsAuthConfig:NHS_DIGITAL_KID": "",
-"NhsAuthConfig:NHS_DIGITAL_PRIVATE_KEY": "",
+"PdsSecrets:NHS_DIGITAL_CLIENT_ID": "",
+"PdsSecrets:NHS_DIGITAL_KID": "",
+"PdsSecrets:NHS_DIGITAL_PRIVATE_KEY": "",
 ```
