@@ -197,17 +197,13 @@ module "function_app" {
 
   app_settings = merge(
     {
-      NhsAuthConfig__NHS_DIGITAL_PRIVATE_KEY = "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${azurerm_key_vault_secret.nhs_digital_private_key.name}/)"
-      NhsAuthConfig__NHS_DIGITAL_KID         = "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${azurerm_key_vault_secret.nhs_digital_kid.name}/)"
-      NhsAuthConfig__NHS_DIGITAL_CLIENT_ID   = "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${azurerm_key_vault_secret.nhs_digital_client_id.name}/)"
-      AuthSettings__Issuer                   = "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${azurerm_key_vault_secret.auth_settings_issuer.name}/)"
-      AuthSettings__Audience                 = "@Microsoft.KeyVault(SecretUri=${module.key_vault.vault_uri}secrets/${azurerm_key_vault_secret.auth_settings_audience.name}/)"
-
       AuthSettings__OidcDiscoveryUrl = var.auth_settings_oidc_discovery_url
       AuthSettings__AccessTokenUrl   = var.auth_settings_access_token_url
       AuthSettings__OauthScope       = var.auth_settings_oauth_scope
 
       AuditStorage__ContainerName = "audit-logs"
+
+      KeyVault__VaultUri = module.key_vault.vault_uri
 
       FUNCTIONS_WORKER_RUNTIME = "dotnet-isolated"
       WEBSITE_RUN_FROM_PACKAGE = "1"
