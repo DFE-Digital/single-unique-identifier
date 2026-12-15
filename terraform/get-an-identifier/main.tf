@@ -202,7 +202,7 @@ module "function_app" {
       AuthSettings__OauthScope       = var.auth_settings_oauth_scope
 
       AuditStorage__ContainerName = "audit-logs"
-      
+
       KeyVault__VaultUri = module.key_vault.vault_uri
 
       FUNCTIONS_WORKER_RUNTIME = "dotnet-isolated"
