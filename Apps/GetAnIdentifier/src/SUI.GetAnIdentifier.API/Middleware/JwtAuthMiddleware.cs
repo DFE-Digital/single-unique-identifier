@@ -1,6 +1,5 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
-using System.Reflection;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Azure.Functions.Worker.Middleware;
 using Microsoft.Extensions.Logging;
@@ -8,9 +7,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
-using SUI.GetAnIdentifier.API.Attributes;
 using SUI.GetAnIdentifier.API.Configuration;
-using SUI.GetAnIdentifier.API.Models;
 using SUI.GetAnIdentifier.API.Utility;
 using SUI.GetAnIdentifier.Application.Constants;
 using SUI.GetAnIdentifier.Infrastructure.Interfaces;
@@ -21,7 +18,7 @@ namespace SUI.GetAnIdentifier.API.Middleware;
 public class JwtAuthMiddleware(
     IAuthContextFactory authContextFactory,
     IConfigurationManager<OpenIdConnectConfiguration> oidcConfigManager,
-    IOptions<AuthSettings> authSettings,
+    IOptions<JwtSecrets> jwtSecrets,
     ILogger<JwtAuthMiddleware> logger,
     IAuditService auditService,
     TimeProvider timeProvider
@@ -165,7 +162,7 @@ public class JwtAuthMiddleware(
     )
     {
         var oidcConfig = await oidcConfigManager.GetConfigurationAsync(cancellationToken);
-        var configValues = authSettings.Value;
+        var configValues = jwtSecrets.Value;
 
         var validationParameters = new TokenValidationParameters
         {
