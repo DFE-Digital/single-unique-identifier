@@ -45,13 +45,15 @@ Get an Identifier does not call the Organisation Data Service FHIR API or enrich
 
 ## Configuration boundaries
 
-Inbound authentication is provider-neutral and configured through `AuthSettings`:
+Inbound authentication is provider-neutral and configured through `JwtSecrets`:
 
 - `Issuer`
 - `Audience`
+
+And `AuthSettings`:
 - `OidcDiscoveryUrl`
-- `AccessTokenUrl`, which supplies the token endpoint in the generated OpenAPI client-credentials security scheme and the token URL used by post-deployment smoke tests
-- `OauthScope`, which supplies the advertised scope in that scheme and the scope requested by post-deployment smoke tests when configured
+- `AccessTokenUrl`, which supplies the token endpoint to the OpenAPI specification and the post-deployment smoke tests
+- `OauthScope`, which supplies the scope to the OpenAPI specification
 - `UseAuthStoreForAuthorisation`
 
 After validating a token, the current `AuthContextFactory` always resolves its client and organisation against the bundled auth store. The client must exist, be enabled and have an organisation ID. `UseAuthStoreForAuthorisation` controls where the required `get-an-identifier.read` permission is obtained:
@@ -61,9 +63,9 @@ After validating a token, the current `AuthContextFactory` always resolves its c
 
 The switch does not disable the client lookup or the endpoint's permission check. `OauthScope` advertises the OAuth scope to request from the issuer; it does not change the permission enforced by the endpoint.
 
-The application reads NHS OAuth and PDS configuration through `NhsAuthConfig`. The private key, key identifier and NHS client ID are supplied to deployed environments through Key Vault references.
+The application reads NHS OAuth and PDS configuration through `NhsAuthConfig` and `PdsSecrets`. The private key, key identifier and NHS client ID are accessed from the Key Vault.
 
-The runtime-generated API description is available from `/api/openapi/v3.json`, with Swagger UI at `/api/swagger/ui`. The operation declares an OAuth2 client-credentials security scheme. At runtime, the operation requires a valid bearer JWT and the `get-an-identifier.read` permission from the source selected by `UseAuthStoreForAuthorisation`.
+The runtime-generated API description is available from `/api/openapi/v3.json`, with Swagger UI at `/api/swagger/ui`. The operation declares an OAuth2 client-credentials security scheme. At runtime, the operation requires a valid bearer JWT.
 
 ## Authentication by environment
 
