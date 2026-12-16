@@ -25,14 +25,6 @@ public static class ServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        return services;
-    }
-
-    public static IServiceCollection LoadSecretsFromSettings(
-        this IServiceCollection services,
-        IConfiguration configuration
-    )
-    {
         services
             .AddOptions<JwtSecrets>()
             .Bind(configuration.GetSection(JwtSecrets.SectionName))
@@ -51,7 +43,7 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    public static IServiceCollection LoadSecretsFromKeyVault(
+    public static IServiceCollection LoadKeyVault(
         this IServiceCollection services,
         IConfigurationManager configuration,
         string vaultUriValue
