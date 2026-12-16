@@ -21,7 +21,6 @@ public class StartupConfigurationValidationTests
         var services = new ServiceCollection();
 
         services.LoadSettings(configuration);
-        services.LoadSecretsFromSettings(configuration);
 
         return services.BuildServiceProvider();
     }
@@ -306,7 +305,6 @@ public class StartupConfigurationValidationTests
                 {
                     // Wire up the EXACT same extension methods used by Program.cs
                     services.LoadSettings(context.Configuration);
-                    services.LoadSecretsFromSettings(context.Configuration);
                 }
             );
 
@@ -324,11 +322,9 @@ public class StartupConfigurationValidationTests
 
         // Verify that at least one of the inner exceptions is our expected OptionsValidationException
         // containing the specific OIDC Issuer message.
-        Assert.Contains(
-            flatExceptions.InnerExceptions,
-            ex =>
-                ex is OptionsValidationException
-                && ex.Message.Contains("OIDC Issuer must be an absolute HTTPS URI")
+        Assert.Contains(flatExceptions.InnerExceptions, ex =>
+            ex is OptionsValidationException
+            && ex.Message.Contains("OIDC Issuer must be an absolute HTTPS URI")
         );
     }
 }
