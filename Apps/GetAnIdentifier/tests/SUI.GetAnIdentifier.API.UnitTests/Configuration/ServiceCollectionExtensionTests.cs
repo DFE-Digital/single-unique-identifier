@@ -14,21 +14,19 @@ public class ServiceCollectionExtensionTests
     [InlineData("NotAUri")]
     [InlineData("file://Not//Https//")]
     [InlineData("mailto:not@https.com")]
-    public void LoadSecretsFromKeyVault_ThrowsWhenUriIsMalformed(string vaultUri)
+    public void LoadKeyVault_ThrowsWhenUriIsMalformed(string vaultUri)
     {
         var config = Substitute.For<IConfigurationManager>();
-        Assert.Throws<InvalidOperationException>(() =>
-            _services.LoadSecretsFromKeyVault(config, vaultUri)
-        );
+        Assert.Throws<InvalidOperationException>(() => _services.LoadKeyVault(config, vaultUri));
     }
 
     [Fact]
-    public void LoadSecretsFromKeyVault_SucceedsWithValidUri()
+    public void LoadKeyVault_SucceedsWithValidUri()
     {
         var config = Substitute.For<IConfigurationManager>();
         var vaultUri = new Uri("https://test.vault.azure.net/", UriKind.Absolute);
 
-        _services.LoadSecretsFromKeyVault(config, vaultUri.OriginalString);
+        _services.LoadKeyVault(config, vaultUri.OriginalString);
 
         config.Received(1).Add(Arg.Any<AzureKeyVaultConfigurationSource>());
         Assert.NotNull(_services);

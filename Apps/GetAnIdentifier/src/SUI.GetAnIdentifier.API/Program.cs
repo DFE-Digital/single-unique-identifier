@@ -18,15 +18,13 @@ using SUI.GetAnIdentifier.Infrastructure.Services;
 
 var builder = FunctionsApplication.CreateBuilder(args);
 
-builder.Services.LoadSettings(builder.Configuration);
-
 var vaultUriValue = builder.Configuration["KeyVault:VaultUri"];
 
-// Load secrets from settings if key vault uri is not configured
-if (string.IsNullOrWhiteSpace(vaultUriValue))
-    builder.Services.LoadSecretsFromSettings(builder.Configuration);
-else
-    builder.Services.LoadSecretsFromKeyVault(builder.Configuration, vaultUriValue);
+// Load key vault if configured
+if (!string.IsNullOrWhiteSpace(vaultUriValue))
+    builder.Services.LoadKeyVault(builder.Configuration, vaultUriValue);
+
+builder.Services.LoadSettings(builder.Configuration);
 
 // Register OpenID Connect ConfigurationManager as a Singleton to cache public keys across function invocations
 builder.Services.AddSingleton<IConfigurationManager<OpenIdConnectConfiguration>>(sp =>
