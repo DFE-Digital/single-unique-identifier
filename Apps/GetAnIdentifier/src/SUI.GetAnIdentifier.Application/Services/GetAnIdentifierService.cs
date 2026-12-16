@@ -116,7 +116,7 @@ public class GetAnIdentifierService(
             Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email,
             Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone,
 
-            // Enable MOAB
+            // Enable PDS Search V2
             FuzzyMatch = true,
             ExactMatch = false,
         };
