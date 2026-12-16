@@ -37,6 +37,39 @@ public class NotificationOrchestratorTests
         await _processorMock.DidNotReceiveWithAnyArgs().AcknowledgeMessageAsync(default!, default);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RunAsync_UsesValidationMessage_WhenProcessFinished(bool hasNotification)
+    {
+        // Notification Service execution completed
+        if (hasNotification)
+        {
+            var notification = CreateNotification("mesh-id", Guid.NewGuid());
+            _processorMock
+                .ProcessMeshMessagesAsync(Arg.Any<CancellationToken>())
+                .Returns([notification]);
+        }
+        else
+        {
+            _processorMock.ProcessMeshMessagesAsync(Arg.Any<CancellationToken>()).Returns([]);
+        }
+
+        await _sut.RunAsync(CancellationToken.None);
+
+        _loggerMock
+            .Received(1)
+            .Log(
+                LogLevel.Information,
+                Arg.Any<EventId>(),
+                Arg.Is<object>(o =>
+                    o.ToString()!.Contains("Notification Service execution completed")
+                ),
+                Arg.Any<Exception?>(),
+                Arg.Any<Func<object, Exception?, string>>()
+            );
+    }
+
     [Fact]
     public async Task RunAsync_AcknowledgesMessage_WhenEndpointsRequiringNewDeliveryAttemptIsZero()
     {
