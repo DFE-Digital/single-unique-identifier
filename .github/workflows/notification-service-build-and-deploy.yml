@@ -524,7 +524,7 @@ jobs:
             --query customerId \
             --output tsv)
           test -n "$WORKSPACE_ID"
-          query="ContainerAppConsoleLogs_CL | where ContainerAppJobName_s == '$JOB_NAME' | where ContainerGroupName_s startswith '$EXECUTION_NAME' | where Log_s has 'Notification Service execution started' or Log_s has 'Notification Service execution completed' | summarize messages = make_set(Log_s)"
+          query="ContainerAppConsoleLogs_CL | where ContainerJobName_s == '$JOB_NAME' | where ContainerGroupName_s startswith '$EXECUTION_NAME' | where Log_s has 'Notification Service execution started' or Log_s has 'Notification Service execution completed' | summarize messages = make_set(Log_s)"
           for _ in {1..18}; do
             body=$(jq -cn --arg query "$query" '{query: $query}')
             messages=$(az rest \
@@ -533,7 +533,7 @@ jobs:
               --resource "https://api.loganalytics.io" \
               --body "$body" \
               --query 'tables[0].rows[0][0]' \
-              --output tsv 2>/dev/null || true)
+              --output tsv || true)
             if [[ "$messages" == *"Notification Service execution started"* ]] && [[ "$messages" == *"Notification Service execution completed"* ]]; then
               exit 0
             fi
