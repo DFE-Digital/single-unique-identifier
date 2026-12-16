@@ -21,7 +21,9 @@ internal sealed class NotificationOrchestrator(
 
         if (notifications.Count == 0)
         {
-            logger.LogInformation("No notifications required processing. Execution completed.");
+            logger.LogInformation(
+                "Notification Service execution completed with no notifications requiring processing."
+            );
             return;
         }
 
