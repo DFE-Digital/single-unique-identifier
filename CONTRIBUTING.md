@@ -121,5 +121,5 @@ The team as a whole take responsibility of the Dependabot PRs and whoever is ava
 Automated reminders are posted to slack via a plugin to align with refinement sessions:
 
 - **Cadence:** Every **Monday at 8:00AM** listing open Dependabot PRs. This aligns to our sprint refinement sessions and allows us to catch open PRs within the correct remediation window
-- **Urgent Alerts:** Immediate notification for Critical/High security vulnerabilities.
+- **Urgent Alerts:** Hourly notifications for Critical/High security vulnerabilities.
 - **Review:** If notifications become noisy or refinement sessions change, any team member can propose a schedule change.

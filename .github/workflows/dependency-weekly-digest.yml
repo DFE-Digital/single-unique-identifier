@@ -2,10 +2,8 @@ name: "Dependency Weekly Digest"
 
 on:
   schedule:
-    # Run at 07:00 UTC (08:00 BST) and 08:00 UTC (08:00 GMT) on Mondays;
-    # the Europe/London hour check below ensures only the 08:00 UK run executes.
-    - cron: "0 7 * * 1"
     - cron: "0 8 * * 1"
+      timezone: "Europe/London"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -15,6 +13,7 @@ on:
         type: boolean
 
 permissions:
+  contents: read
   pull-requests: read
 
 jobs:
@@ -22,75 +21,20 @@ jobs:
     name: Post open Dependabot PRs to Slack
     runs-on: ubuntu-latest
     steps:
-      - name: Check UK schedule window
-        id: window
-        run: |
-          set -euo pipefail
-          if [ "${GITHUB_EVENT_NAME}" = "schedule" ]; then
-            uk_hour=$(TZ="Europe/London" date +%H)
-            if [ "$uk_hour" != "08" ]; then
-              echo "Skipping: Europe/London hour is ${uk_hour} (target: 08)."
-              echo "should_run=false" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-          fi
-          echo "should_run=true" >> "$GITHUB_OUTPUT"
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
       - name: Build and send Slack digest
-        if: steps.window.outputs.should_run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_DEPENDENCY_WEBHOOK_URL }}
           DRY_RUN: ${{ inputs.dry_run || false }}
         run: |
           set -euo pipefail
-
-          prs_json=$(gh pr list \
+          gh pr list \
             --repo "$GITHUB_REPOSITORY" \
             --state open \
-            --author "app/dependabot" \
+            --app dependabot \
             --limit 100 \
-            --json number,title,url,createdAt,labels)
-
-          pr_count=$(echo "$prs_json" | jq 'length')
-          if [ "$pr_count" -eq 0 ]; then
-            echo "No open Dependabot PRs. Skipping Slack notification."
-            exit 0
-          fi
-
-          payload=$(echo "$prs_json" | jq --arg repo "$GITHUB_REPOSITORY" '
-            def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
-            def age_days: ((now - (.createdAt | fromdateiso8601)) / 86400 | floor);
-            def is_security: any(.labels[]?; .name | test("security"; "i"));
-
-            sort_by(.createdAt) |
-            map(
-              (if is_security then ":rotating_light: " else "• " end)
-              + "<" + .url + "|#" + (.number | tostring) + " " + (.title | esc) + ">"
-              + " (" + (age_days | tostring) + "d open)"
-            ) |
-            {
-              message: (
-                "*Weekly Dependabot PR Reminder*\n"
-                + "*\($repo)* has *\(length)* open Dependabot PR(s) ahead of refinement:\n\n"
-                + join("\n")
-                + "\n\n<https://github.com/\($repo)/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Fdependabot|View all open Dependabot PRs>"
-              )
-            }
-          ')
-
-          if [ "$DRY_RUN" = "true" ]; then
-            echo "$payload" | jq .
-            exit 0
-          fi
-
-          if [ -z "$SLACK_WEBHOOK_URL" ]; then
-            echo "::error::SLACK_DEPENDENCY_WEBHOOK_URL secret is not configured."
-            exit 1
-          fi
-
-          curl --fail-with-body --silent --show-error \
-            -X POST \
-            -H "Content-type: application/json" \
-            --data "$payload" \
-            "$SLACK_WEBHOOK_URL"
+            --json number,title,url,createdAt,labels \
+            | node .github/scripts/dependency-reminders.mjs weekly-digest
