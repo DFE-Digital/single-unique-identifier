@@ -101,6 +101,7 @@ locals {
   private_dns_zones = {
     key_vault          = "privatelink.vaultcore.azure.net"
     container_registry = "privatelink.azurecr.io"
+    app_service        = "privatelink.azurewebsites.net"
     storage_blob       = "privatelink.blob.core.windows.net"
     storage_file       = "privatelink.file.core.windows.net"
     storage_queue      = "privatelink.queue.core.windows.net"
@@ -114,6 +115,7 @@ locals {
   private_dns_link_descriptors = {
     key_vault          = "keyvault01"
     container_registry = "acr01"
+    app_service        = "appservice01"
     storage_blob       = "storageblob01"
     storage_file       = "storagefile01"
     storage_queue      = "storagequeue01"

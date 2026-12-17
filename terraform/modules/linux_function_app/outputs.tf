@@ -38,3 +38,8 @@ output "storage_private_endpoint_ids" {
   value       = { for k, pe in azurerm_private_endpoint.storage : k => pe.id }
   description = "Map of storage subresource names to their Private Endpoint IDs."
 }
+
+output "private_endpoint_id" {
+  value       = one(azurerm_private_endpoint.function_app[*].id)
+  description = "ID of the Private Endpoint for the function app, if created."
+}

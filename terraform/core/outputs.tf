@@ -104,6 +104,11 @@ output "private_dns_zone_container_registry_id" {
   description = "ID of the shared Private DNS Zone for Azure Container Registry (privatelink.azurecr.io)."
 }
 
+output "private_dns_zone_app_service_id" {
+  value       = azurerm_private_dns_zone.shared["app_service"].id
+  description = "ID of the shared Private DNS Zone for App Service / Function Apps (privatelink.azurewebsites.net)."
+}
+
 output "private_dns_zone_storage_blob_id" {
   value       = azurerm_private_dns_zone.shared["storage_blob"].id
   description = "ID of the shared Private DNS Zone for Blob Storage (privatelink.blob.core.windows.net)."

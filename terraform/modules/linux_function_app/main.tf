@@ -196,3 +196,28 @@ resource "azurerm_linux_function_app" "this" {
     ]
   }
 }
+
+resource "azurerm_private_endpoint" "function_app" {
+  count = var.private_endpoint_subnet_id != null ? 1 : 0
+
+  name                = "pe-${var.name}"
+  location            = var.location
+  resource_group_name = var.resource_group_name
+  subnet_id           = var.private_endpoint_subnet_id
+
+  private_service_connection {
+    name                           = "function-app"
+    private_connection_resource_id = azurerm_linux_function_app.this.id
+    subresource_names              = ["sites"]
+    is_manual_connection           = false
+  }
+
+  private_dns_zone_group {
+    name = "function-app"
+    private_dns_zone_ids = [
+      format("%s/providers/Microsoft.Network/privateDnsZones/privatelink.azurewebsites.net", local.resource_group_id),
+    ]
+  }
+
+  tags = local.all_tags
+}

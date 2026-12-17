@@ -123,7 +123,7 @@ variable "storage_public_network_access" {
 }
 
 variable "private_endpoint_subnet_id" {
-  description = "Optional subnet ID in which to create private endpoints (blob, file, queue, table) for the function app storage account."
+  description = "Optional subnet ID in which to create private endpoints for the function app (sites) and its storage account (blob, file, queue, table)."
   type        = string
   default     = null
 }
