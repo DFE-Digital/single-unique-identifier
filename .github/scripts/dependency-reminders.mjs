@@ -71,16 +71,18 @@ export function buildWeeklyDigestPayload(prs, repo, nowMs = Date.now()) {
         .map((pr) => {
             const ageDays = Math.max(0, Math.floor((nowMs - Date.parse(pr.createdAt)) / 86_400_000));
             const isSecurity = Array.isArray(pr.labels) && pr.labels.some((l) => /security/i.test(l.name ?? ''));
-            const prefix = isSecurity ? ':rotating_light: ' : '• ';
-            return `${prefix}<${pr.url}|#${pr.number} ${escapeSlackMrkdwn(pr.title)}> (${ageDays}d open)`;
+            const prefix = isSecurity ? '🚨' : '•';
+            return `${prefix} #${pr.number} ${pr.title} (${ageDays}d open)\n${pr.url}`;
         });
+
+    const prWord = lines.length === 1 ? 'PR' : 'PRs';
 
     return {
         message:
-            `*Weekly Dependabot PR Reminder*\n` +
-            `*${repo}* has *${lines.length}* open Dependabot PR(s) ahead of refinement:\n\n` +
-            `${lines.join('\n')}\n\n` +
-            `<https://github.com/${repo}/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Fdependabot|View all open Dependabot PRs>`,
+            `📦 Weekly Dependabot PR Reminder\n` +
+            `${repo} has ${lines.length} open Dependabot ${prWord} ahead of refinement:\n\n` +
+            `${lines.join('\n\n')}\n\n` +
+            `View all open Dependabot PRs:\nhttps://github.com/${repo}/pulls?q=is%3Apr+is%3Aopen+author%3Aapp%2Fdependabot`,
     };
 }
 
@@ -94,19 +96,21 @@ export function buildUrgentAlertsPayload(alerts, repo) {
         .sort((a, b) => rank(a) - rank(b) || Date.parse(a.created_at) - Date.parse(b.created_at))
         .map((alert) => {
             const severity = String(alert.security_vulnerability.severity).toUpperCase();
-            const pkg = escapeSlackMrkdwn(alert.dependency?.package?.name);
-            const manifest = escapeSlackMrkdwn(alert.dependency?.manifest_path);
-            const id = escapeSlackMrkdwn(alert.security_advisory?.cve_id || alert.security_advisory?.ghsa_id);
-            const summary = escapeSlackMrkdwn(alert.security_advisory?.summary);
-            return `• *[${severity}]* \`${pkg}\` (${manifest}) — <${alert.html_url}|${id}>: ${summary}`;
+            const pkg = alert.dependency?.package?.name ?? 'unknown';
+            const manifest = alert.dependency?.manifest_path ?? 'unknown';
+            const id = alert.security_advisory?.cve_id || alert.security_advisory?.ghsa_id || 'alert';
+            const summary = alert.security_advisory?.summary ?? '';
+            return `• [${severity}] ${pkg} (${manifest}) — ${id}: ${summary}\n${alert.html_url}`;
         });
+
+    const alertWord = lines.length === 1 ? 'alert' : 'alerts';
 
     return {
         message:
-            `:rotating_light: *Urgent: Critical/High Security Vulnerability*\n` +
-            `*${lines.length}* new or updated Critical/High Dependabot alert(s) detected in *${repo}*:\n\n` +
-            `${lines.join('\n')}\n\n` +
-            `<https://github.com/${repo}/security/dependabot?q=is%3Aopen+severity%3Acritical%2Chigh|Review Dependabot security alerts>`,
+            `🚨 Urgent: Critical/High Security Vulnerability\n` +
+            `${lines.length} new or updated Critical/High Dependabot ${alertWord} detected in ${repo}:\n\n` +
+            `${lines.join('\n\n')}\n\n` +
+            `Review Dependabot security alerts:\nhttps://github.com/${repo}/security/dependabot?q=is%3Aopen+severity%3Acritical%2Chigh`,
     };
 }
 

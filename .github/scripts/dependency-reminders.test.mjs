@@ -106,12 +106,14 @@ test('buildUrgentAlertsPayload returns null when empty and sorts critical before
     });
 
     const payload = buildUrgentAlertsPayload([high, critical], 'org/repo');
-    assert.match(payload.message, /\*\[CRITICAL\]\*.*GHSA-1111/s);
+    assert.match(payload.message, /• \[CRITICAL\].*GHSA-1111: Critical flaw/);
     assert.ok(payload.message.indexOf('[CRITICAL]') < payload.message.indexOf('[HIGH]'));
-    assert.match(payload.message, /&lt;summary&gt; &amp; details/);
+    assert.match(payload.message, /2 new or updated Critical\/High Dependabot alerts/);
+    assert.match(payload.message, /Synthetic vulnerability <summary> & details/);
+    assert.doesNotMatch(payload.message, /<https?:\/\/[^|]+\|/);
 });
 
-test('buildWeeklyDigestPayload handles empty list, sorting, age, and security badge', () => {
+test('buildWeeklyDigestPayload handles empty list, sorting, age, singular/plural, and security badge', () => {
     assert.equal(buildWeeklyDigestPayload([], 'org/repo'), null);
 
     const nowMs = Date.parse('2026-04-06T08:00:00Z');
@@ -133,9 +135,14 @@ test('buildWeeklyDigestPayload handles empty list, sorting, age, and security ba
     ];
 
     const payload = buildWeeklyDigestPayload(prs, 'org/repo', nowMs);
-    assert.match(payload.message, /:rotating_light: <https:\/\/github\.com\/org\/repo\/pull\/15\|#15 Security bump &lt;baz&gt;> \(5d open\)/);
-    assert.match(payload.message, /• <https:\/\/github\.com\/org\/repo\/pull\/20\|#20 Bump foo &amp; bar> \(1d open\)/);
+    assert.match(payload.message, /has 2 open Dependabot PRs ahead of refinement:/);
+    assert.match(payload.message, /🚨 #15 Security bump <baz> \(5d open\)\nhttps:\/\/github\.com\/org\/repo\/pull\/15/);
+    assert.match(payload.message, /• #20 Bump foo & bar \(1d open\)\nhttps:\/\/github\.com\/org\/repo\/pull\/20/);
     assert.ok(payload.message.indexOf('#15') < payload.message.indexOf('#20'));
+    assert.doesNotMatch(payload.message, /<https?:\/\/[^|]+\|/);
+
+    const single = buildWeeklyDigestPayload([prs[0]], 'org/repo', nowMs);
+    assert.match(single.message, /has 1 open Dependabot PR ahead of refinement:/);
 });
 
 test('postToSlack retries transient 5xx failures, fails fast on 400, and omits response body', async () => {
