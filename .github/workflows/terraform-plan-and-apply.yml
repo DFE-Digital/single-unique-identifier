@@ -60,6 +60,8 @@ on:
       # Secret that grants end-users access to the deployed UI Test Harness
       UI_TEST_HARNESS_PASSWORD:
         required: false
+      UI_TEST_HARNESS_AUTH_CLIENT_CREDENTIALS:
+        required: false
       # Ability to pass sensitive Auth Settings:
       AUTH_SETTINGS__ISSUER:
         required: false
@@ -117,6 +119,7 @@ jobs:
       TF_VAR_nhs_mesh_intermediate_ca: ${{ secrets.NHS_MESH_CONFIG_INTERMEDIATE_CA }}
       # The secret below is required for the UI Test Harness, and is transmitted from Github Secrets to the Azure Key Vault.
       TF_VAR_ui_test_harness_password: ${{ secrets.UI_TEST_HARNESS_PASSWORD }}
+      TF_VAR_ui_test_harness_auth_client_credentials: ${{ secrets.UI_TEST_HARNESS_AUTH_CLIENT_CREDENTIALS }}
       # Ability to pass sensitive Auth Settings (these values can be checked for debugging purposes by looking at the app settings in the Azure Portal):
       TF_VAR_auth_settings_issuer: ${{ secrets.AUTH_SETTINGS__ISSUER }}
       TF_VAR_auth_settings_audience: ${{ secrets.AUTH_SETTINGS__AUDIENCE }}

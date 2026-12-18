@@ -92,15 +92,8 @@ variable "auth_settings_access_token_url" {
   sensitive   = true
 }
 
-variable "AuthClientIdsJsonMap" {
-  description = "Optional string containing a JSON map to transform the Client IDs in the sample data. Could contain sensitive data, should be masked."
-  type        = string
-  default     = null
-  sensitive   = true
-}
-
-variable "AuthClientSecretsJsonMap" {
-  description = "Optional string containing a JSON map to transform the Client Secrets in the sample data. Contains sensitive data, must be masked."
+variable "ui_test_harness_auth_client_credentials" {
+  description = "AuthClientCredentials JSON map for the UI Test Harness injected from GitHub Secrets."
   type        = string
   default     = null
   sensitive   = true
