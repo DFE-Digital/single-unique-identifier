@@ -1,0 +1,40 @@
+name: "Dependency Weekly Digest"
+
+on:
+  schedule:
+    - cron: "0 8 * * 1"
+      timezone: "Europe/London"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Print Slack payload to logs without posting to Slack"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  send-digest:
+    name: Post open Dependabot PRs to Slack
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build and send Slack digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_DEPENDENCY_WEBHOOK_URL }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          set -euo pipefail
+          gh pr list \
+            --repo "$GITHUB_REPOSITORY" \
+            --state open \
+            --app dependabot \
+            --limit 100 \
+            --json number,title,url,createdAt,labels \
+            | node .github/scripts/dependency-reminders.mjs weekly-digest
