@@ -1,0 +1,60 @@
+name: "Dependency Urgent Security Alerts"
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Check alerts without posting to Slack or updating state (no alert details logged)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  vulnerability-alerts: read
+
+concurrency:
+  group: dependency-urgent-alerts
+  cancel-in-progress: false
+
+jobs:
+  check-urgent-alerts:
+    name: Notify Slack on new Critical/High Dependabot alerts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Restore notified alert state
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .dependabot-notified-alerts.json
+          key: dependabot-notified-alerts-${{ github.run_id }}
+          restore-keys: |
+            dependabot-notified-alerts-
+
+      - name: Check Dependabot alerts and notify Slack
+        id: notify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_DEPENDENCY_WEBHOOK_URL }}
+          ALERT_STATE_HMAC_KEY: ${{ secrets.DEPENDABOT_ALERT_STATE_HMAC_KEY }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+          STATE_FILE: .dependabot-notified-alerts.json
+        run: |
+          set -euo pipefail
+          gh api \
+            --paginate \
+            --slurp \
+            -H "Accept: application/vnd.github+json" \
+            "/repos/${GITHUB_REPOSITORY}/dependabot/alerts?state=open&severity=critical,high&per_page=100" \
+            | node .github/scripts/dependency-reminders.mjs urgent-alerts
+
+      - name: Save notified alert state
+        if: steps.notify.outputs.state_changed == 'true' && inputs.dry_run != true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .dependabot-notified-alerts.json
+          key: dependabot-notified-alerts-${{ github.run_id }}-${{ github.run_attempt }}
