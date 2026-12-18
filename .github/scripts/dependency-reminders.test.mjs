@@ -9,10 +9,13 @@ import {
     postToSlack,
 } from './dependency-reminders.mjs';
 
+const TEST_HMAC_KEY = 'test-hmac-secret-key';
+
 const makeAlert = (overrides = {}) => ({
     number: 10,
     state: 'open',
     created_at: '2026-04-01T10:00:00Z',
+    updated_at: '2026-04-01T10:00:00Z',
     html_url: 'https://github.com/org/repo/security/dependabot/10',
     dependency: {
         package: { name: 'Example.Pkg' },
@@ -37,37 +40,59 @@ test('flattenPaginatedPages combines multi-page slurped arrays', () => {
     assert.deepEqual(flattenPaginatedPages([]), []);
 });
 
-test('filterAlertsToNotify handles severity filtering, deduplication, reopen, and elevation', () => {
+test('alertFingerprint requires HMAC key and changes with key or updated_at', () => {
+    const alert = makeAlert();
+    assert.throws(() => alertFingerprint(alert, ''), /DEPENDABOT_ALERT_STATE_HMAC_KEY/);
+
+    const fpA = alertFingerprint(alert, 'key-a');
+    const fpB = alertFingerprint(alert, 'key-b');
+    const fpUpdated = alertFingerprint(makeAlert({ updated_at: '2026-04-02T12:00:00Z' }), 'key-a');
+
+    assert.equal(fpA.length, 64);
+    assert.notEqual(fpA, fpB);
+    assert.notEqual(fpA, fpUpdated);
+});
+
+test('filterAlertsToNotify handles severity filtering, deduplication, reopen, update, and elevation', () => {
     const highAlert = makeAlert({ number: 1, security_vulnerability: { severity: 'high' } });
     const mediumAlert = makeAlert({ number: 2, security_vulnerability: { severity: 'medium' } });
     const closedAlert = makeAlert({ number: 3, state: 'fixed', security_vulnerability: { severity: 'critical' } });
 
     // First run: only open high/critical alerts notified
-    const run1 = filterAlertsToNotify([highAlert, mediumAlert, closedAlert], []);
+    const run1 = filterAlertsToNotify([highAlert, mediumAlert, closedAlert], [], TEST_HMAC_KEY);
     assert.deepEqual(run1.toNotify.map((a) => a.number), [1]);
     assert.equal(run1.stateChanged, true);
 
     // Second run: already notified -> skipped
-    const run2 = filterAlertsToNotify([highAlert], run1.nextFingerprints);
+    const run2 = filterAlertsToNotify([highAlert], run1.nextFingerprints, TEST_HMAC_KEY);
     assert.deepEqual(run2.toNotify, []);
     assert.equal(run2.stateChanged, false);
 
-    // Severity elevated from high -> critical -> notified again
-    const elevated = makeAlert({ number: 1, security_vulnerability: { severity: 'critical' } });
-    const run3 = filterAlertsToNotify([elevated], run2.nextFingerprints);
+    // Resolved and reopened between polling runs -> updated_at changes -> notified again
+    const reopenedBetweenRuns = makeAlert({
+        number: 1,
+        security_vulnerability: { severity: 'high' },
+        updated_at: '2026-04-01T10:30:00Z',
+    });
+    const run3 = filterAlertsToNotify([reopenedBetweenRuns], run2.nextFingerprints, TEST_HMAC_KEY);
     assert.deepEqual(run3.toNotify.map((a) => a.number), [1]);
     assert.equal(run3.stateChanged, true);
 
-    // Alert resolved -> pruned from state
-    const run4 = filterAlertsToNotify([], run3.nextFingerprints);
-    assert.deepEqual(run4.toNotify, []);
-    assert.deepEqual(run4.nextFingerprints, []);
+    // Severity elevated from high -> critical -> notified again
+    const elevated = makeAlert({
+        number: 1,
+        security_vulnerability: { severity: 'critical' },
+        updated_at: '2026-04-01T11:00:00Z',
+    });
+    const run4 = filterAlertsToNotify([elevated], run3.nextFingerprints, TEST_HMAC_KEY);
+    assert.deepEqual(run4.toNotify.map((a) => a.number), [1]);
     assert.equal(run4.stateChanged, true);
 
-    // Alert later reopened -> notified again
-    const run5 = filterAlertsToNotify([elevated], run4.nextFingerprints);
-    assert.deepEqual(run5.toNotify.map((a) => a.number), [1]);
-    assert.equal(alertFingerprint(elevated).length, 64);
+    // Alert resolved -> pruned from state
+    const run5 = filterAlertsToNotify([], run4.nextFingerprints, TEST_HMAC_KEY);
+    assert.deepEqual(run5.toNotify, []);
+    assert.deepEqual(run5.nextFingerprints, []);
+    assert.equal(run5.stateChanged, true);
 });
 
 test('buildUrgentAlertsPayload returns null when empty and sorts critical before high', () => {
@@ -113,7 +138,7 @@ test('buildWeeklyDigestPayload handles empty list, sorting, age, and security ba
     assert.ok(payload.message.indexOf('#15') < payload.message.indexOf('#20'));
 });
 
-test('postToSlack retries transient 5xx failures and fails fast on 400', async () => {
+test('postToSlack retries transient 5xx failures, fails fast on 400, and omits response body', async () => {
     let calls = 0;
     await postToSlack(
         'https://hooks.slack.com/triggers/test',
@@ -143,11 +168,15 @@ test('postToSlack retries transient 5xx failures and fails fast on 400', async (
                     sleep: async () => {},
                     fetchImpl: async () => {
                         badReqCalls++;
-                        return new Response('bad request', { status: 400 });
+                        return new Response('sensitive-slack-body-details', { status: 400 });
                     },
                 },
             ),
-        /HTTP 400/,
+        (err) => {
+            assert.equal(err.message, 'Slack webhook failed with HTTP 400');
+            assert.doesNotMatch(err.message, /sensitive-slack-body-details/);
+            return true;
+        },
     );
     assert.equal(badReqCalls, 1);
 });

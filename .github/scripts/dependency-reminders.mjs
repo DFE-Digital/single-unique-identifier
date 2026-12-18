@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
@@ -18,12 +18,22 @@ export function flattenPaginatedPages(parsed) {
     return parsed.flatMap((entry) => (Array.isArray(entry) ? entry : [entry]));
 }
 
-export function alertFingerprint(alert) {
+export function alertFingerprint(alert, hmacKey) {
+    if (!hmacKey) {
+        throw new Error('DEPENDABOT_ALERT_STATE_HMAC_KEY secret is not configured.');
+    }
     const severity = String(alert?.security_vulnerability?.severity ?? '').toLowerCase();
-    return createHash('sha256').update(`${alert.number}:${severity}`).digest('hex');
+    const updatedAt = String(alert?.updated_at ?? '');
+    return createHmac('sha256', hmacKey)
+        .update(`${alert.number}:${severity}:${updatedAt}`)
+        .digest('hex');
 }
 
-export function filterAlertsToNotify(alerts, previousFingerprints = []) {
+export function filterAlertsToNotify(alerts, previousFingerprints = [], hmacKey) {
+    if (!hmacKey) {
+        throw new Error('DEPENDABOT_ALERT_STATE_HMAC_KEY secret is not configured.');
+    }
+
     const previousSet = new Set(previousFingerprints);
     const urgentOpen = alerts.filter((alert) => {
         const severity = String(alert?.security_vulnerability?.severity ?? '').toLowerCase();
@@ -35,7 +45,7 @@ export function filterAlertsToNotify(alerts, previousFingerprints = []) {
     const toNotify = [];
 
     for (const alert of urgentOpen) {
-        const fp = alertFingerprint(alert);
+        const fp = alertFingerprint(alert, hmacKey);
         nextSet.add(fp);
         if (!previousSet.has(fp)) {
             toNotify.push(alert);
@@ -129,9 +139,8 @@ export async function postToSlack(
                 return;
             }
 
-            const body = await response.text().catch(() => '');
             const retryable = response.status === 429 || response.status >= 500;
-            lastError = new Error(`Slack webhook failed with HTTP ${response.status}: ${body.slice(0, 200)}`);
+            lastError = new Error(`Slack webhook failed with HTTP ${response.status}`);
 
             if (!retryable || attempt === maxAttempts) {
                 throw lastError;
@@ -203,10 +212,15 @@ async function main() {
 
     if (mode === 'urgent-alerts') {
         const stateFile = process.env.STATE_FILE || '.dependabot-notified-alerts.json';
+        const hmacKey = process.env.ALERT_STATE_HMAC_KEY ?? '';
         const pages = JSON.parse(input || '[]');
         const alerts = flattenPaginatedPages(pages);
         const previousFingerprints = await loadState(stateFile);
-        const { toNotify, nextFingerprints, stateChanged } = filterAlertsToNotify(alerts, previousFingerprints);
+        const { toNotify, nextFingerprints, stateChanged } = filterAlertsToNotify(
+            alerts,
+            previousFingerprints,
+            hmacKey,
+        );
 
         if (toNotify.length === 0) {
             console.log('No new or updated Critical/High Dependabot alerts.');

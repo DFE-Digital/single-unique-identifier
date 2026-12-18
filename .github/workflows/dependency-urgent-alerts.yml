@@ -40,6 +40,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_DEPENDENCY_WEBHOOK_URL }}
+          ALERT_STATE_HMAC_KEY: ${{ secrets.DEPENDABOT_ALERT_STATE_HMAC_KEY }}
           DRY_RUN: ${{ inputs.dry_run || false }}
           STATE_FILE: .dependabot-notified-alerts.json
         run: |
