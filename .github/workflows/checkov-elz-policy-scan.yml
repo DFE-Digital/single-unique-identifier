@@ -74,7 +74,7 @@ jobs:
             --output junitxml > ${{ github.workspace }}/checkov-reports/results-${{ matrix.environment }}.xml
 
       - name: Publish Checkov results
-        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3
+        uses: dorny/test-reporter@14de1c42f731ff496d1e7aab59552145f4d84f13 # v3
         if: always()
         with:
           name: Checkov ELZ Results (${{ matrix.environment }})
